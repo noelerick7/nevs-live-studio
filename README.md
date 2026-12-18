@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo.png" alt="NEVS LIVE STUDIO" width="220"></p>
+
 # 🎬 NEVS LIVE STUDIO — Faz 1 (MVP reyèl)
 
 Estidyo pwodiksyon live sou entènèt: yon administratè kontwole jiska **10 kamera**
