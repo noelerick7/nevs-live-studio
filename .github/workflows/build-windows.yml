@@ -1,0 +1,49 @@
+name: Build NEVS LIVE STUDIO Windows
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "desktop-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build NSIS installer
+        run: npx electron-builder --win nsis --publish never
+
+      - name: Publish release desktop-v1.0.0
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "desktop-v1.0.0"
+          $asset = "dist/NevLiveStudio-Setup.exe"
+          if (-not (Test-Path $asset)) { throw "Installer not found: $asset" }
+          gh release view $tag --repo $env:GITHUB_REPOSITORY 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $asset --clobber --repo $env:GITHUB_REPOSITORY
+          } else {
+            gh release create $tag $asset `
+              --repo $env:GITHUB_REPOSITORY `
+              --title "NEVS LIVE STUDIO Windows v1.0.0" `
+              --notes "App òdinatè Windows NEVS LIVE STUDIO. Telechaje NevLiveStudio-Setup.exe, enstale l, epi louvri estidyo a. Si Windows SmartScreen parèt: klike 'More info' epi 'Run anyway'."
+          }
