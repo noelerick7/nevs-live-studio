@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo.png" alt="NEVS LIVE STUDIO" width="220"></p>
+
 # NEVS LIVE STUDIO — App òdinatè Windows
 
 App Windows pou estidyo pwodiksyon live la. Li louvri estidyo a
@@ -49,7 +51,7 @@ npm run dist       # konstwi enstalè Windows la (dist/NevLiveStudio-Setup.exe)
 
 Enstalè ofisyèl la konstwi sou GitHub Actions (workflow
 **Build NEVS LIVE STUDIO Windows**, `.github/workflows/build-windows.yml`)
-sou yon machin Windows, epi li pibliye nan release `desktop-v1.0.0` ak
+sou yon machin Windows, epi li pibliye nan release `desktop-v1.0.1` ak
 fichye `NevLiveStudio-Setup.exe`.
 
-Ikòn nan jenere ak `python3 tools/make-icon.py` (Pillow).
+Ikòn nan se logo ofisyèl NEVS LIVE STUDIO a (`assets/logo.png`, `assets/icon.png`, `build/icon.ico`).
