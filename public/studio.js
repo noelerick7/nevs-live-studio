@@ -484,6 +484,7 @@ $('genRoomBtn').onclick = () => {
 function updateCamLink() {
   const url = `${location.origin}/camera.html${roomCode ? '?room=' + encodeURIComponent(roomCode) : ''}`;
   $('camLink').textContent = url;
+  const tether = $('tetherCamLink'); if (tether) tether.textContent = url;
   return url;
 }
 $('copyCamLinkBtn').onclick = async () => {
@@ -561,7 +562,53 @@ function detachSlot(slot, keepName = false) {
   refreshCamUi();
 }
 
-// ---------- Sous lokal USB/HDMI/webcam + mikwo ----------
+// ---------- Kamera telefòn pa kab USB + webcam / HDMI lokal ----------
+// Opsyon 1: Android 14+ "Webcam" USB mode -> telefòn nan parèt kòm aparèy videyo lokal.
+// Opsyon 2: USB tethering -> telefòn nan louvri camera.html ak kòd chanm nan (WebRTC).
+// Opsyon 3: webcam regilye / kamera USB / bwat capture HDMI -> aparèy videyo lokal.
+// Nan tout ka lokal yo, sous la antre nan yon plas CAM 1..10 tankou lòt kamera yo.
+let usbMode = 'phone-webcam';
+let usbTestStream = null, usbTestDeviceId = '';
+let knownVideoDeviceIds = null; // pou detekte nouvo aparèy (telefòn branche)
+
+function classifyVideoDevice(label) {
+  const l = String(label || '').toLowerCase();
+  if (/android|pixel|galaxy|samsung|iphone|phone|webcam.*(usb|android)|usb.*webcam/.test(l) && !/hdmi|capture/.test(l)) return 'phone-webcam';
+  if (/hdmi|capture|cam link|elgato|avermedia|usb3|video capture/.test(l)) return 'hdmi';
+  return 'webcam';
+}
+const USB_KIND_LABEL = { 'phone-webcam': '📱 Telefòn webcam USB', 'webcam': '🎥 Webcam', 'hdmi': '📺 Capture HDMI/USB' };
+
+function setUsbStatus(text, ok = false) {
+  const el = $('usbStatus');
+  if (el) { el.textContent = text; el.className = 'status-pill' + (ok ? ' ok' : ''); }
+}
+function updateTetherLink() {
+  const el = $('tetherCamLink');
+  if (el) el.textContent = updateCamLink();
+}
+
+function setUsbMode(mode) {
+  usbMode = mode;
+  document.querySelectorAll('[data-usb-mode]').forEach(b => b.classList.toggle('active', b.dataset.usbMode === mode));
+  $('usbStepsPhoneWebcam').hidden = mode !== 'phone-webcam';
+  $('usbStepsTethering').hidden = mode !== 'tethering';
+  $('usbStepsWebcam').hidden = mode !== 'webcam';
+  if (mode === 'phone-webcam') $('usbSourceKind').value = 'phone-webcam';
+  if (mode === 'webcam' && $('usbSourceKind').value === 'phone-webcam') $('usbSourceKind').value = 'webcam';
+  if (mode === 'tethering') {
+    updateTetherLink();
+    setUsbStatus(roomCode ? `Tethering: louvri lyen kamera a sou telefòn nan, kòd chanm ${roomCode}` : 'Tethering: konekte estidyo a ak yon kòd chanm anvan', !!roomCode);
+  } else {
+    refreshDevices();
+  }
+}
+document.querySelectorAll('[data-usb-mode]').forEach(b => { b.onclick = () => setUsbMode(b.dataset.usbMode); });
+$('copyTetherLinkBtn').onclick = async () => {
+  try { await navigator.clipboard.writeText(updateCamLink()); toast('Lyen kamera kopye — louvri l sou telefòn nan.'); }
+  catch { toast(updateCamLink()); }
+};
+
 async function refreshDevices() {
   try {
     const devices = await navigator.mediaDevices.enumerateDevices();
@@ -569,41 +616,128 @@ async function refreshDevices() {
       const cur = sel.value;
       sel.innerHTML = `<option value="">— ${label} —</option>`;
       devices.filter(d => d.kind === kind).forEach((d, i) => {
-        sel.insertAdjacentHTML('beforeend', `<option value="${d.deviceId}">${d.label || label + ' ' + (i + 1)}</option>`);
+        const name = d.label || label + ' ' + (i + 1);
+        const tag = kind === 'videoinput' ? USB_KIND_LABEL[classifyVideoDevice(d.label)] + ' — ' : '';
+        const opt = document.createElement('option');
+        opt.value = d.deviceId; opt.textContent = tag + name;
+        sel.appendChild(opt);
       });
       if (cur && ![...sel.options].some(o => o.value === cur)) {
-        sel.insertAdjacentHTML('beforeend', `<option value="${cur}">Aparèy sove a (branche l, peze Lis aparèy)</option>`);
+        const opt = document.createElement('option');
+        opt.value = cur; opt.textContent = 'Aparèy sove a (branche l, peze Rafrechi)';
+        sel.appendChild(opt);
       }
       sel.value = cur;
     };
     fill($('localDevice'), 'videoinput', 'aparèy videyo');
     fill($('mixerDevice'), 'audioinput', 'mixer / USB audio interface');
-  } catch (e) { toast('Pa ka liste aparèy: ' + e.message); }
+
+    const videos = devices.filter(d => d.kind === 'videoinput');
+    const list = $('usbDeviceList');
+    if (list) {
+      list.innerHTML = videos.length
+        ? videos.map(d => `<li>${USB_KIND_LABEL[classifyVideoDevice(d.label)]} — <b>${(d.label || 'Aparèy videyo (bay pèmisyon pou wè non an)').replace(/</g, '&lt;')}</b></li>`).join('')
+        : '<li>Okenn aparèy videyo wè. Branche telefòn/webcam la, peze Rafrechi, aksepte pèmisyon kamera a.</li>';
+    }
+    $('usbDeviceCount').textContent = videos.length ? `${videos.length} aparèy videyo wè` : '';
+    const phone = videos.find(d => classifyVideoDevice(d.label) === 'phone-webcam');
+    if (usbMode !== 'tethering') {
+      if (phone) setUsbStatus('✅ Telefòn webcam wè: ' + (phone.label || 'Android Webcam'), true);
+      else if (videos.length) setUsbStatus('Aparèy videyo wè — chwazi youn, teste preview a, mete l nan yon plas CAM', true);
+      else setUsbStatus('Okenn aparèy videyo — branche kab la, chwazi « Webcam » nan notifikasyon telefòn nan, peze Rafrechi');
+    }
+    // Detekte nouvo aparèy branche (egz. telefòn nan fèk chwazi Webcam)
+    const ids = new Set(videos.map(d => d.deviceId));
+    if (knownVideoDeviceIds) {
+      const fresh = videos.filter(d => !knownVideoDeviceIds.has(d.deviceId));
+      if (fresh.length) {
+        toast('🔌 Nouvo aparèy videyo wè: ' + (fresh[0].label || 'aparèy USB') + ' — chwazi l nan lis la.');
+        if (!$('localDevice').value) $('localDevice').value = fresh[0].deviceId;
+        $('usbSourceKind').value = classifyVideoDevice(fresh[0].label);
+      }
+    }
+    knownVideoDeviceIds = ids;
+  } catch (e) { toast('Pa ka liste aparèy: ' + e.message); setUsbStatus('⚠️ Pa ka liste aparèy: ' + e.message); }
 }
 $('refreshDevicesBtn').onclick = async () => {
   // Pèmisyon anvan pou non aparèy yo parèt
   try { const t = await navigator.mediaDevices.getUserMedia({ video: true, audio: true }); t.getTracks().forEach(x => x.stop()); } catch {}
-  refreshDevices();
+  await refreshDevices();
+  toast('Lis aparèy yo rafrechi.');
 };
 refreshDevices();
 if (navigator.mediaDevices?.addEventListener) navigator.mediaDevices.addEventListener('devicechange', refreshDevices);
+$('localDevice').onchange = () => {
+  const label = $('localDevice').selectedOptions[0]?.textContent || '';
+  $('usbSourceKind').value = classifyVideoDevice(label);
+};
+
+function usbErrorHint(e) {
+  if (e.name === 'NotAllowedError') return 'Pèmisyon kamera refize — aksepte l nan navigateur a (ikòn kamera nan ba adrès la).';
+  if (e.name === 'NotFoundError' || e.name === 'OverconstrainedError') return 'Aparèy la pa wè — verifye kab la (done, pa chaj sèlman), chwazi « Webcam » nan notifikasyon telefòn nan, peze Rafrechi.';
+  if (e.name === 'NotReadableError') return 'Aparèy la okipe — yon lòt pwogram (Zoom/OBS/Teams) ka ap itilize l. Fèmen l epi reeseye.';
+  return e.message;
+}
+async function openLocalStream() {
+  const [w, h] = $('resSelect').value.split('x').map(Number);
+  const deviceId = $('localDevice').value;
+  return navigator.mediaDevices.getUserMedia({
+    video: { deviceId: deviceId ? { exact: deviceId } : undefined, width: { ideal: w }, height: { ideal: h } },
+    audio: $('localAudioToggle').checked,
+  });
+}
+function stopUsbTest() {
+  if (usbTestStream) usbTestStream.getTracks().forEach(t => t.stop());
+  usbTestStream = null; usbTestDeviceId = '';
+  $('usbTestVideo').srcObject = null; $('usbTestVideo').hidden = true;
+  $('usbTestInfo').textContent = '';
+  $('stopTestBtn').disabled = true;
+}
+$('testLocalBtn').onclick = async () => {
+  stopUsbTest();
+  try {
+    usbTestStream = await openLocalStream();
+    usbTestDeviceId = $('localDevice').value;
+    const v = $('usbTestVideo');
+    v.srcObject = usbTestStream; v.hidden = false;
+    $('stopTestBtn').disabled = false;
+    const track = usbTestStream.getVideoTracks()[0];
+    const st = track?.getSettings?.() || {};
+    $('usbTestInfo').textContent = `👁 Preview tès: ${track?.label || 'aparèy'} — ${st.width || '?'}×${st.height || '?'}${st.frameRate ? ' @ ' + Math.round(st.frameRate) + ' fps' : ''}. Si imaj la bon, chwazi plas CAM la epi peze « Mete nan plas la ».`;
+    setUsbStatus('✅ Preview tès la ap mache', true);
+    refreshDevices(); // non aparèy yo parèt apre pèmisyon an
+  } catch (e) { toast('⚠️ Pa ka teste aparèy la: ' + usbErrorHint(e), 7000); setUsbStatus('⚠️ ' + usbErrorHint(e)); }
+};
+$('stopTestBtn').onclick = stopUsbTest;
 
 $('addLocalBtn').onclick = async () => {
   const slot = Number($('localSlot').value);
-  const [w, h] = $('resSelect').value.split('x').map(Number);
+  const kind = $('usbSourceKind').value;
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { deviceId: $('localDevice').value ? { exact: $('localDevice').value } : undefined, width: { ideal: w }, height: { ideal: h } },
-      audio: true,
-    });
+    // Si preview tès la deja louvri sou menm aparèy la, reitilize stream la (pa re-louvri)
+    let stream;
+    if (usbTestStream && usbTestDeviceId === $('localDevice').value) {
+      stream = usbTestStream; usbTestStream = null; usbTestDeviceId = '';
+      $('usbTestVideo').srcObject = null; $('usbTestVideo').hidden = true; $('stopTestBtn').disabled = true;
+    } else {
+      stopUsbTest();
+      stream = await openLocalStream();
+    }
     detachSlot(slot);
     const s = slots.get(slot);
-    s.stream = stream; s.local = true; s.online = true; s.name = 'Lokal USB/HDMI';
+    const label = stream.getVideoTracks()[0]?.label || $('localDevice').selectedOptions[0]?.textContent || '';
+    s.stream = stream; s.local = true; s.online = true;
+    s.name = (USB_KIND_LABEL[kind] || 'Lokal') + (label ? ' · ' + label.slice(0, 28) : '');
     videoOf(slot).srcObject = stream;
     attachAudio('cam' + slot, stream);
     selectPreview(slot, true);
-    toast(`Sous lokal mete nan CAM ${slot}.`);
-  } catch (e) { toast('⚠️ Pa ka louvri aparèy la: ' + e.message); }
+    setUsbStatus(`✅ ${USB_KIND_LABEL[kind]} mete nan CAM ${slot}`, true);
+    toast(`✅ ${USB_KIND_LABEL[kind]} mete nan CAM ${slot}.`);
+    stream.getVideoTracks()[0]?.addEventListener('ended', () => {
+      setUsbStatus(`⚠️ CAM ${slot} dekonekte (kab retire oswa mòd Webcam fèmen sou telefòn nan)`);
+      toast(`⚠️ CAM ${slot} dekonekte — verifye kab USB a.`);
+    });
+  } catch (e) { toast('⚠️ Pa ka louvri aparèy la: ' + usbErrorHint(e), 7000); setUsbStatus('⚠️ ' + usbErrorHint(e)); }
 };
 
 // ---------- Anrejistreman ----------

@@ -138,3 +138,19 @@ input[type=range]{padding:0}
   .mode-grid{grid-template-columns:1fr}
   .menubar h1{font-size:13px}
 }
+
+/* Panèl kamera telefòn pa kab USB + webcam */
+.usb-panel{border:2px solid var(--blue);background:linear-gradient(180deg,#101722,var(--panel))}
+.usb-panel h2{color:#93c5fd;font-size:15px}
+.usb-modes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.usb-mode{text-align:left;padding:10px;font-weight:800;line-height:1.35}
+.usb-mode span{font-weight:400;color:var(--muted);font-size:12px}
+.usb-mode.active{border-color:var(--blue);outline:2px solid var(--blue);background:#12233d}
+.usb-steps{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#0f1216;margin-bottom:10px;font-size:13px}
+.usb-steps ol{margin:8px 0;padding-left:20px;line-height:1.55}
+.usb-steps li{margin-bottom:5px}
+.usb-device-list{margin:8px 0;padding-left:18px;font-size:12.5px;color:var(--muted);line-height:1.6}
+.usb-device-list b{color:var(--text)}
+#usbTestVideo{width:100%;max-width:560px;aspect-ratio:16/9;background:#000;border:2px solid var(--green);border-radius:8px;object-fit:contain;display:block;margin-top:8px}
+#usbTestVideo[hidden]{display:none}
+@media(max-width:640px){.usb-modes{grid-template-columns:1fr}}

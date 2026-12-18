@@ -140,15 +140,70 @@
       <p class="small audio-source-indicator" id="audioSourceIndicator">🎚 Sous son anrejistreman an: Mixer+Kamera</p>
     </section>
 
-    <section class="panel" id="localPanel">
-      <h2>Sous lokal (USB / HDMI capture / webcam)</h2>
-      <div class="row">
-        <select id="localDevice" class="grow"><option value="">— chwazi aparèy videyo —</option></select>
-        <select id="localSlot" style="width:110px"></select>
-        <button id="refreshDevicesBtn">Lis aparèy</button>
-        <button id="addLocalBtn" class="primary">Mete nan plas la</button>
+    <section class="panel usb-panel" id="localPanel">
+      <h2>📱🔌 Kamera telefòn pa kab USB + webcam</h2>
+      <p class="small">Dezyèm opsyon pou kamera telefòn nan: branche telefòn nan <b>dirèk nan òdinatè a ak kab USB a</b> (kab la dwe kab <b>done</b>, pa kab chaj sèlman). Selon telefòn nan, li ka vin yon <b>webcam USB</b> òdinatè a wè nan lis aparèy yo, oswa li ka pataje koneksyon an (USB tethering) epi antre nan estidyo a ak kòd chanm nan. Yon <b>webcam regilye</b> / kamera USB / bwat capture HDMI mache menm jan an tou.</p>
+
+      <div class="usb-modes" role="tablist" aria-label="Opsyon kamera USB">
+        <button type="button" class="usb-mode active" data-usb-mode="phone-webcam">📱 1) Telefòn = Webcam USB<br><span>Android 14+ (rekòmande)</span></button>
+        <button type="button" class="usb-mode" data-usb-mode="tethering">🔌 2) Kab USB + Tethering<br><span>Telefòn nan antre ak kòd chanm</span></button>
+        <button type="button" class="usb-mode" data-usb-mode="webcam">🎥 3) Webcam / USB / HDMI<br><span>Webcam regilye, capture HDMI</span></button>
       </div>
-      <p class="small">Kamera USB ak bwat capture HDMI parèt kòm aparèy videyo nan lis la apre w fin bay pèmisyon kamera.</p>
+
+      <div class="usb-steps" id="usbStepsPhoneWebcam">
+        <b>📱 Telefòn Android vin webcam pa kab USB (Android 14 oswa pi nouvo):</b>
+        <ol>
+          <li>Branche telefòn nan nan òdinatè a ak yon <b>kab USB done</b> (menm kab ou chaje l la, si l pase done). Debloke telefòn nan.</li>
+          <li>Telefòn nan ap voye yon <b>notifikasyon USB</b> — rale ba notifikasyon an desann, tape sou li, epi chwazi <b>« Webcam »</b> (pafwa li ekri « Itilize kòm webcam » / “Use as webcam”). Se mesaj sa a ki pèmèt ou chwazi kamera telefòn nan.</li>
+          <li>Retounen isit la, peze <b>🔄 Rafrechi lis aparèy yo</b> — telefòn nan dwe parèt nan lis la (souvan ak non telefòn nan oswa « Android Webcam »).</li>
+          <li>Chwazi l, peze <b>👁 Teste preview a</b> pou w wè imaj la, chwazi plas <b>CAM 1…10</b> la, epi peze <b>Mete nan plas la</b>. Telefòn nan vin yon webcam nan estidyo a, epi l ap chaje an menm tan.</li>
+        </ol>
+        <p class="small warn">⚠️ Si opsyon « Webcam » la pa parèt nan notifikasyon an: telefòn nan ka anba Android 14, manifakti a ka koupe fonksyon an, oswa kab la se chaj sèlman. Eseye opsyon 2 a (tethering) oswa yon lòt kab/pò USB. Son an: mòd webcam USB a souvan voye imaj sèlman — pou son, chwazi Son Mixer Dirèk oswa mikwo telefòn nan nan opsyon 2 a.</p>
+      </div>
+
+      <div class="usb-steps" id="usbStepsTethering" hidden>
+        <b>🔌 Kab USB + USB tethering (tout telefòn, menm ansyen Android):</b>
+        <ol>
+          <li>Branche telefòn nan nan òdinatè a ak kab USB done a, debloke l.</li>
+          <li>Sou telefòn nan: <b>Paramèt → Koneksyon → Pwen aksè mobil ak tethering → aktive « USB tethering »</b> (non an ka varye selon telefòn nan). Òdinatè a ap resevwa entènèt telefòn nan pa kab la.</li>
+          <li>Konekte estidyo a ak yon <b>kòd chanm</b> anlè a (panèl Administratè a), epi sou telefòn nan louvri lyen kamera a: <b id="tetherCamLink">camera.html</b> <button type="button" id="copyTetherLinkBtn">Kopye lyen an</button></li>
+          <li>Antre <b>menm kòd chanm nan</b>, chwazi plas CAM la, peze <b>Kòmanse kamera a</b>, aksepte kamera/mikwo. Telefòn nan ap monte nan estidyo a kòm CAM chwazi a — epi l ap chaje pa kab la an menm tan.</li>
+        </ol>
+        <p class="small warn">⚠️ Paj kamera a bezwen <b>HTTPS</b> (oswa localhost) pou navigateur telefòn nan louvri kamera a; ak tethering la, telefòn nan itilize pwòp entènèt li pou l rive sou lyen HTTPS estidyo a. Si w pa gen entènèt ditou, opsyon 1 an (webcam USB) se li ki mache san entènèt.</p>
+      </div>
+
+      <div class="usb-steps" id="usbStepsWebcam" hidden>
+        <b>🎥 Webcam regilye / kamera USB / bwat capture HDMI:</b>
+        <ol>
+          <li>Branche webcam la, kamera USB a, oswa bwat capture HDMI a (kamera pwofesyonèl → HDMI → bwat capture → USB òdinatè) nan òdinatè a.</li>
+          <li>Peze <b>🔄 Rafrechi lis aparèy yo</b> epi aksepte pèmisyon kamera a si navigateur a mande l — non aparèy yo parèt apre pèmisyon an.</li>
+          <li>Chwazi aparèy la nan lis la, <b>👁 Teste preview a</b>, chwazi plas <b>CAM 1…10</b> la, epi <b>Mete nan plas la</b>.</li>
+        </ol>
+        <p class="small">Ou ka mete plizyè webcam/capture, youn nan chak plas CAM. Si yon aparèy deja louvri nan yon lòt pwogram (Zoom, OBS…), fèmen pwogram sa a anvan.</p>
+      </div>
+
+      <p class="small warn">🍎 <b>iPhone:</b> sou Windows, iPhone pa vin webcam pa kab USB natifman. Sou Mac, <b>Continuity Camera</b> fè iPhone nan parèt kòm kamera (Wi-Fi oswa kab). Sinon, itilize opsyon 2 a (lyen kamera + kòd chanm) oswa yon app kamera USB sou telefòn nan.</p>
+
+      <div class="row">
+        <select id="localDevice" class="grow"><option value="">— chwazi aparèy videyo (telefòn webcam / webcam / HDMI) —</option></select>
+        <select id="usbSourceKind" style="width:190px" title="Kalite sous la">
+          <option value="phone-webcam">📱 Telefòn webcam USB</option>
+          <option value="webcam">🎥 Webcam regilye</option>
+          <option value="hdmi">📺 Capture HDMI / kamera USB</option>
+        </select>
+        <select id="localSlot" style="width:110px"></select>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button id="refreshDevicesBtn">🔄 Rafrechi lis aparèy yo</button>
+        <button id="testLocalBtn">👁 Teste preview a</button>
+        <button id="stopTestBtn" disabled>Kanpe tès la</button>
+        <button id="addLocalBtn" class="primary grow">Mete nan plas la</button>
+      </div>
+      <label class="chk"><input type="checkbox" id="localAudioToggle" checked> Pran son aparèy la tou (si l gen mikwo/son HDMI)</label>
+      <p class="small"><span class="status-pill" id="usbStatus">Lis aparèy yo poko chaje</span> <span id="usbDeviceCount"></span></p>
+      <ul class="usb-device-list" id="usbDeviceList"></ul>
+      <video id="usbTestVideo" autoplay muted playsinline hidden></video>
+      <p class="small" id="usbTestInfo"></p>
       <p class="small">🎚 Son mixer / USB audio interface: itilize panèl <b>SON MIXER DIRECT</b> la — se li ki voye son an dirèk nan anrejistreman an.</p>
     </section>
   </main>
