@@ -30,12 +30,12 @@ jobs:
       - name: Build NSIS installer
         run: npx electron-builder --win nsis --publish never
 
-      - name: Publish release desktop-v1.0.0
+      - name: Publish release desktop-v1.0.1
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "desktop-v1.0.0"
+          $tag = "desktop-v1.0.1"
           $asset = "dist/NevLiveStudio-Setup.exe"
           if (-not (Test-Path $asset)) { throw "Installer not found: $asset" }
           gh release view $tag --repo $env:GITHUB_REPOSITORY 2>$null
@@ -44,6 +44,6 @@ jobs:
           } else {
             gh release create $tag $asset `
               --repo $env:GITHUB_REPOSITORY `
-              --title "NEVS LIVE STUDIO Windows v1.0.0" `
+              --title "NEVS LIVE STUDIO Windows v1.0.1" `
               --notes "App òdinatè Windows NEVS LIVE STUDIO. Telechaje NevLiveStudio-Setup.exe, enstale l, epi louvri estidyo a. Si Windows SmartScreen parèt: klike 'More info' epi 'Run anyway'."
           }
