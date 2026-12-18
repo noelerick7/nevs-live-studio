@@ -1,0 +1,47 @@
+name: Build NEVS LIVE CAMERA Android
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "camera-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: camera-android
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: "8.7"
+
+      - name: Build debug APK
+        run: gradle assembleDebug --stacktrace
+
+      - name: Rename APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk NevLiveCamera.apk
+
+      - name: Publish release camera-v1.0.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create camera-v1.0.0 NevLiveCamera.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "NEVS LIVE CAMERA Android v1.0.0" \
+            --notes "App telefòn NEVS LIVE CAMERA: telefòn nan vin yon kamera CAM 1-10 nan NEVS LIVE STUDIO. Louvri app la, mete menm kòd chanm ak estidyo a, chwazi plas CAM la, aksepte kamera/mikwo, epi konekte." \
+            || gh release upload camera-v1.0.0 NevLiveCamera.apk --clobber --repo "$GITHUB_REPOSITORY"
