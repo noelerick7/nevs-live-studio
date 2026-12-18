@@ -54,8 +54,8 @@ import kotlin.concurrent.thread
  */
 class MainActivity : ComponentActivity() {
 
-    private lateinit var webView: WebView
-    private lateinit var progress: ProgressBar
+    private var webView: WebView? = null
+    private var progress: ProgressBar? = null
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var pendingPermissionRequest: PermissionRequest? = null
     private var updateDownloadId: Long = -1L
@@ -73,30 +73,39 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        try {
+            startApp()
+        } catch (e: Exception) {
+            // Pa janm kite app la fèmen san mesaj: montre erè a ak opsyon sekou.
+            showStartupError(e)
+        }
+    }
 
+    private fun startApp() {
         // Ekran an rete limen pandan kamera a ap filme.
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        enterFullscreen()
 
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.parseColor("#05070D"))
         }
 
-        webView = WebView(this).apply {
+        val wv = WebView(this).apply {
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
             )
             setBackgroundColor(Color.parseColor("#05070D"))
         }
+        webView = wv
 
-        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+        val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, dp(4), Gravity.TOP
             )
             max = 100
             visibility = View.GONE
         }
+        progress = bar
 
         val settingsButton = Button(this).apply {
             text = "⚙"
@@ -110,28 +119,78 @@ class MainActivity : ComponentActivity() {
             setOnClickListener { showSettings() }
         }
 
-        root.addView(webView)
-        root.addView(progress)
+        root.addView(wv)
+        root.addView(bar)
         root.addView(settingsButton)
         setContentView(root)
 
-        configureWebView()
+        // Fullscreen apre kontni an fin mete, pa anvan (evite crash demaraj).
+        root.post { enterFullscreen() }
 
-        val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
-        if (Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(downloadReceiver, filter, Context.RECEIVER_EXPORTED)
-        } else {
-            @Suppress("UnspecifiedRegisterReceiverFlag")
-            registerReceiver(downloadReceiver, filter)
+        configureWebView(wv)
+
+        try {
+            val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(downloadReceiver, filter, Context.RECEIVER_EXPORTED)
+            } else {
+                @Suppress("UnspecifiedRegisterReceiverFlag")
+                registerReceiver(downloadReceiver, filter)
+            }
+        } catch (_: Exception) {
+            // Mizajou a ka toujou telechaje san receiver a.
         }
 
-        requestCameraPermissions()
-        webView.loadUrl(CAMERA_URL)
+        // Chaje paj la anvan; mande pèmisyon kamera/mikwo apre yon ti delè
+        // pou dyalòg pèmisyon an pa bloke/kraze premye afichaj la.
+        wv.loadUrl(CAMERA_URL)
+        root.postDelayed({
+            if (!isFinishing && !isDestroyed) requestCameraPermissions()
+        }, 1200)
+    }
+
+    private fun showStartupError(e: Exception) {
+        try {
+            val root = FrameLayout(this).apply {
+                setBackgroundColor(Color.parseColor("#05070D"))
+            }
+            val message = android.widget.TextView(this).apply {
+                text = "NEVS LIVE CAMERA pa ka louvri sou telefòn sa a.\n\n" +
+                    "Verifye Android System WebView / Chrome ajou nan Play Store, " +
+                    "epi reeseye. Oswa louvri paj kamera a nan navigatè a.\n\n" +
+                    "Detay: " + (e.message ?: e.javaClass.simpleName)
+                setTextColor(Color.WHITE)
+                textSize = 16f
+                setPadding(dp(24), dp(24), dp(24), dp(24))
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER
+                )
+            }
+            val openBrowser = Button(this).apply {
+                text = "Louvri paj kamera a nan navigatè a"
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                ).apply { bottomMargin = dp(48) }
+                setOnClickListener {
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(CAMERA_URL)))
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+            root.addView(message)
+            root.addView(openBrowser)
+            setContentView(root)
+        } catch (_: Exception) {
+            Toast.makeText(this, "NEVS LIVE CAMERA pa ka louvri.", Toast.LENGTH_LONG).show()
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private fun configureWebView() {
-        with(webView.settings) {
+    private fun configureWebView(wv: WebView) {
+        with(wv.settings) {
             javaScriptEnabled = true
             domStorageEnabled = true
             databaseEnabled = true
@@ -148,9 +207,9 @@ class MainActivity : ComponentActivity() {
             userAgentString = "$userAgentString NEVSLiveCamera/$APP_VERSION"
         }
         CookieManager.getInstance().setAcceptCookie(true)
-        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true)
 
-        webView.webViewClient = object : WebViewClient() {
+        wv.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(
                 view: WebView?,
                 request: WebResourceRequest?
@@ -191,12 +250,29 @@ class MainActivity : ComponentActivity() {
                     Toast.LENGTH_LONG
                 ).show()
             }
+            override fun onRenderProcessGone(
+                view: WebView?,
+                detail: android.webkit.RenderProcessGoneDetail?
+            ): Boolean {
+                // Si motè WebView la kraze, pa kite app la fèmen: rechaje paj la.
+                if (isFinishing || isDestroyed) return true
+                Toast.makeText(
+                    this@MainActivity,
+                    "Paj kamera a ap rechaje…",
+                    Toast.LENGTH_SHORT
+                ).show()
+                try {
+                    view?.loadUrl(CAMERA_URL)
+                } catch (_: Exception) {
+                }
+                return true
+            }
         }
 
-        webView.webChromeClient = object : WebChromeClient() {
+        wv.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                progress.progress = newProgress
-                progress.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
+                progress?.progress = newProgress
+                progress?.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
             }
 
             override fun onPermissionRequest(request: PermissionRequest?) {
@@ -246,7 +322,7 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        webView.setDownloadListener(DownloadListener { url, _, _, _, _ ->
+        wv.setDownloadListener(DownloadListener { url, _, _, _, _ ->
             try {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
             } catch (_: Exception) {
@@ -333,7 +409,7 @@ class MainActivity : ComponentActivity() {
             .setItems(items) { _, which ->
                 when (which) {
                     0 -> checkForUpdate()
-                    1 -> webView.reload()
+                    1 -> webView?.reload()
                     2 -> try {
                         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(STUDIO_ORIGIN)))
                     } catch (_: Exception) {
@@ -353,7 +429,7 @@ class MainActivity : ComponentActivity() {
                     "done mobil la, epi reeseye. Si sèvè a t ap dòmi, premye " +
                     "chajman an ka pran yon ti tan."
             )
-            .setPositiveButton("Reeseye") { _, _ -> webView.loadUrl(CAMERA_URL) }
+            .setPositiveButton("Reeseye") { _, _ -> webView?.loadUrl(CAMERA_URL) }
             .setNegativeButton("Fèmen", null)
             .show()
     }
@@ -501,8 +577,9 @@ class MainActivity : ComponentActivity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (webView.canGoBack()) {
-            webView.goBack()
+        val wv = webView
+        if (wv != null && wv.canGoBack()) {
+            wv.goBack()
         } else {
             AlertDialog.Builder(this)
                 .setTitle("NEVS LIVE CAMERA")
@@ -515,12 +592,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
-        webView.onPause()
+        webView?.onPause()
     }
 
     override fun onResume() {
         super.onResume()
-        webView.onResume()
+        webView?.onResume()
         enterFullscreen()
     }
 
@@ -529,14 +606,19 @@ class MainActivity : ComponentActivity() {
             unregisterReceiver(downloadReceiver)
         } catch (_: Exception) {
         }
-        webView.destroy()
+        try {
+            webView?.stopLoading()
+            webView?.destroy()
+        } catch (_: Exception) {
+        }
+        webView = null
         super.onDestroy()
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     companion object {
-        private const val APP_VERSION = "1.0.0"
+        private const val APP_VERSION = "1.0.1"
         private const val STUDIO_ORIGIN = "https://nevs-live-studio.onrender.com"
         private const val CAMERA_URL = "$STUDIO_ORIGIN/camera.html"
         private const val RELEASES_API =
