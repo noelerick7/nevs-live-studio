@@ -1,0 +1,1 @@
+{"dependencies":{"ws":"^8.23.2"},"description":"NEVS LIVE STUDIO — estidyo pwodiksyon live sou entènèt (Faz 1)","engines":{"node":">=18"},"main":"server.js","name":"nevs-live-studio","private":true,"scripts":{"start":"node server.js","test":"node test/smoke.js"},"version":"0.1.0"}
