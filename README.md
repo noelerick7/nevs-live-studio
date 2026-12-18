@@ -39,12 +39,56 @@ npm start          # http://localhost:8080
   SLIDE, ZOOM, PUSH, BLUR, STINGER — vitès reglabl, manyèl oswa otomatik.
 - **Kontwòl chak kamera** : SELECT, TAKE, ZOOM +/−, FOCUS, FLASH,
   ACTIVATE/DEACTIVATE, dekonekte (✕) — kontwòl yo voye bay telefòn nan.
-- **Audio mixer** : volim chak CAM + MIC/MIXER (mikwo/mixer USB), MUTE, SOLO,
-  MASTER, endikatè nivo son an dirèk.
+- **🎚 SON MIXER DIRECT** : son k ap soti nan mixer a / USB audio interface la
+  antre **dirèk nan anrejistreman videyo a** (epi nan program stream LIVE la
+  nan Faz 2). Selektè sous son an se chwa itilizatè a, vizib anvan
+  anrejistreman/LIVE : **Son Kamera** / **Son Mixer Dirèk** / **Mixer+Kamera**
+  (defo). Gain mixer, mèt nivo, monitor ak avètisman feedback, reta sync
+  0–1000 ms, ton tès 440 Hz, endikatè sous son an (badj anlè + nan panèl
+  anrejistreman/LIVE, wouj pandan REC).
+- **Audio mixer kamera** : volim chak CAM, MUTE, SOLO, MASTER, endikatè nivo
+  son an dirèk.
 - **Anrejistreman** : LIVE+RECORD (kòmanse ak LIVE) oswa RECORD ONLY,
   START / PAUSE / RESUME / STOP, rezolisyon 720p–4K, bitrate reglabl;
   fichye a telechaje sou òdinatè a (WebM oswa MP4 selon navigateur a).
 - **Panèl administratè** : kòd chanm, lyen kamera, jere koneksyon, paramèt.
+
+## 🎚 Konsè: son mixer a dirèk nan anrejistreman an (SON MIXER DIRECT)
+
+Egzanp: w ap filme yon konsè ak kamera yo, men son an dwe soti **dirèk nan
+mixer a** (pa nan mikwo kamera yo) epi antre nan videyo w ap anrejistre a.
+
+1. **Konekte mixer a nan òdinatè a** : soti nan mixer a (MAIN OUT / REC OUT /
+   AUX) ale nan yon **USB audio interface**, epi interface la nan òdinatè a
+   an USB. Si mixer a gen USB dirèk, branche l dirèkteman.
+2. Nan estidyo a, panèl **🎚 SON MIXER DIRECT** anlè a: peze **Lis aparèy**,
+   chwazi mixer/interface la nan lis la, peze **Konekte mixer a**.
+   Estati a dwe vin vèt: « ✅ Mixer konekte ».
+3. **Chwazi sous son an** (chwa pa w, anvan w anrejistre):
+   - **🎥 Son Kamera** — sèlman son kamera yo;
+   - **🎚 Son Mixer Dirèk** — sèlman son mixer a (rekòmande pou konsè);
+   - **🎚+🎥 Mixer+Kamera** — tou de ansanm (defo).
+   Bouton wouj **AKTIVE SON MIXER DIRECT** la mete l sou Son Mixer Dirèk
+   epi konekte mixer a an menm tan. Menm selektè a parèt tou nan panèl
+   Anrejistreman an, epi badj anlè a montre sous la tout tan.
+4. **Regle nivo a** : mèt mixer a dwe bouje nan vèt/jòn pandan mizik la ap
+   jwe, san l pa rete nan wouj (distòsyon). Regle **Gain mixer** a si bezwen.
+5. **Monitor** : tande ak **kas (headphones)**. Si w tande nan oparlè epi
+   mikwo yo louvri, dekoche **Monitor** pou evite feedback (sifle) —
+   anrejistreman an ap resevwa son mixer a kanmenm.
+6. **Sync (si bezwen)** : si son an rive anvan imaj la, ogmante **Reta son
+   mixer** a (ms) ti pa ti pa. Teste: yon moun frape men l (clap) devan
+   kamera a, anrejistre 10 segonn, gade si son an ak imaj la tonbe ansanm.
+7. **Teste anvan konsè a** : peze **Teste son (ton 440 Hz)** pou verifye chèn
+   son an, epi fè yon ti anrejistreman tès 15 segonn, STOP, epi koute fichye
+   a: ou dwe tande son mixer a klè nan videyo a.
+8. Peze **● START RECORDING** (oswa LIVE+RECORD): endikatè a vin wouj
+   « 🔴 AP ANREJISTRE — Sous son: 🎚 Son Mixer Dirèk ». Si mixer a pa
+   konekte epi mòd la mande mixer, app la avèti w anvan l kòmanse.
+
+> Nan Faz 2 (difizyon Facebook/YouTube/RTMP), menm program stream la — videyo
+> a ak son sous ou chwazi a — ap ale nan LIVE la, kidonk son mixer a ap pase
+> nan LIVE la tou san lòt reglaj.
 
 ## Sa ki POKO aktive (onèt)
 
