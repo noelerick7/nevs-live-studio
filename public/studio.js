@@ -1,7 +1,8 @@
 'use strict';
 /* NEVS LIVE STUDIO — estidyo (Faz 1) */
 const $ = (id) => document.getElementById(id);
-const TRANSITIONS = ['cut', 'fade', 'dissolve', 'wipe', 'slide', 'zoom', 'push', 'blur', 'stinger'];
+const TRANSITIONS = ['cut', 'fade', 'wipe', 'fly', 'zoom', 'dissolve', 'slide', 'push', 'blur', 'stinger'];
+let ftbOn = false, ftbLevel = 0; // Fade To Black
 const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
 
 const slots = new Map(); // 1..10 -> {stream, pc, online, name, local, active}
@@ -21,14 +22,18 @@ function toast(text, ms = 4200) {
 
 // ---------- Grille 10 kamera ----------
 const grid = $('camGrid');
+const CAM_COLORS = ['#22c55e','#3b82f6','#f59e0b','#ec4899','#a855f7','#06b6d4','#f97316','#84cc16','#e5342d','#eab308'];
 for (let i = 1; i <= 10; i++) {
   slots.set(i, { stream: null, pc: null, online: false, name: '', local: false, active: true });
   grid.insertAdjacentHTML('beforeend', `
-  <div class="cam" id="cam-${i}">
-    <div class="cam-head"><span><span class="dot"></span>CAM ${i}</span><span class="small" id="cam-name-${i}">—</span></div>
+  <div class="cam" id="cam-${i}" style="--cam-color:${CAM_COLORS[i-1]}">
+    <div class="cam-head"><span><span class="cam-num">${i}</span><span class="dot"></span>Camera ${i}</span><span class="small cam-name" id="cam-name-${i}">—</span></div>
     <span class="tag pv">PREVIEW</span><span class="tag pg">PROGRAM</span>
     <video id="video-${i}" autoplay muted playsinline></video>
     <div class="cam-tools">
+      <button class="qp" data-act="quickplay" data-slot="${i}">Quick Play</button>
+      <button class="cutb" data-act="cut" data-slot="${i}">Cut</button>
+      <button class="audiob" data-act="audio" data-slot="${i}" title="Son kamera sa a (mute/unmute)">Audio</button>
       <button data-act="select" data-slot="${i}">SELECT</button>
       <button data-act="take" data-slot="${i}">TAKE</button>
       <button data-act="zoom-out" data-slot="${i}" title="Zoom out">−</button>
@@ -53,6 +58,10 @@ function refreshCamUi() {
   }
   $('previewLabel').textContent = previewSlot ? `Preview: CAM ${previewSlot}` : 'Okenn kamera chwazi';
   $('programLabel').textContent = programSlot ? `CAM ${programSlot}` : '—';
+  const dockLabel = $('programDockLabel');
+  if (dockLabel) dockLabel.textContent = programSlot ? `Camera ${programSlot}` : '—';
+  const stats = $('statusStats');
+  if (stats) stats.textContent = `${canvas.height}p30 · Preview ${previewSlot ? 'CAM ' + previewSlot : '—'} · Program ${programSlot ? 'CAM ' + programSlot : '—'} · Son: ${AUDIO_MODES[audioMode()]}`;
 }
 
 grid.addEventListener('click', async (e) => {
@@ -60,7 +69,13 @@ grid.addEventListener('click', async (e) => {
   if (!btn) return;
   const slot = Number(btn.dataset.slot), act = btn.dataset.act, s = slots.get(slot);
   if (act === 'select') selectPreview(slot);
-  else if (act === 'take') { selectPreview(slot, true); takeToProgram(); }
+  else if (act === 'quickplay' || act === 'take') { selectPreview(slot, true); takeToProgram(); }
+  else if (act === 'cut') { selectPreview(slot, true); takeToProgram('cut'); }
+  else if (act === 'audio') {
+    ensureAudio();
+    const m = mixer.get('cam' + slot);
+    if (m) { m.mute = !m.mute; btn.classList.toggle('on', m.mute); applyMixer(); toast(m.mute ? `🔇 Son CAM ${slot} koupe` : `🔊 Son CAM ${slot} aktive`); }
+  }
   else if (act === 'zoom-in') cameraControl(slot, { action: 'zoom', delta: 0.5 });
   else if (act === 'zoom-out') cameraControl(slot, { action: 'zoom', delta: -0.5 });
   else if (act === 'focus') cameraControl(slot, { action: 'focus', mode: 'continuous' });
@@ -105,7 +120,7 @@ function selectPreview(slot, silent = false) {
 const transGrid = $('transGrid');
 for (const t of TRANSITIONS) {
   const b = document.createElement('button');
-  b.textContent = t.toUpperCase(); b.dataset.trans = t;
+  b.textContent = t === 'fly' ? 'Fly' : t.charAt(0).toUpperCase() + t.slice(1); b.dataset.trans = t;
   if (t === currentTransition) b.classList.add('active');
   b.onclick = () => {
     currentTransition = t;
@@ -153,6 +168,7 @@ function renderLoop(now) {
   requestAnimationFrame(renderLoop);
   const W = canvas.width, H = canvas.height;
   ctx2d.filter = 'none'; ctx2d.globalAlpha = 1;
+  ftbLevel += ((ftbOn ? 1 : 0) - ftbLevel) * 0.12;
   if (transition) {
     const p = Math.min(1, (now - transition.start) / transition.dur);
     const fromV = videoOf(transition.from), toV = videoOf(transition.to);
@@ -165,6 +181,7 @@ function renderLoop(now) {
       case 'wipe':
         drawCover(fromV); drawCover(toV, 1, 0, 1, 0, { x: 0, y: 0, w: W * p, h: H }); break;
       case 'slide':
+      case 'fly':
         drawCover(fromV); drawCover(toV, 1, W * (1 - p)); break;
       case 'push':
         drawCover(fromV, 1, -W * p); drawCover(toV, 1, W * (1 - p)); break;
@@ -187,9 +204,13 @@ function renderLoop(now) {
       default: drawCover(toV);
     }
     if (p >= 1) transition = null;
+    if (ftbLevel > 0.01) { ctx2d.globalAlpha = ftbLevel; ctx2d.fillStyle = '#000'; ctx2d.fillRect(0, 0, W, H); ctx2d.globalAlpha = 1; }
     return;
   }
-  if (programSlot && drawCover(videoOf(programSlot))) return;
+  if (programSlot && drawCover(videoOf(programSlot))) {
+    if (ftbLevel > 0.01) { ctx2d.globalAlpha = ftbLevel; ctx2d.fillStyle = '#000'; ctx2d.fillRect(0, 0, W, H); ctx2d.globalAlpha = 1; }
+    return;
+  }
   drawPlaceholder(programSlot ? `CAM ${programSlot} — ap tann videyo…` : 'NEVS LIVE STUDIO — chwazi yon kamera, peze TAKE');
 }
 requestAnimationFrame(renderLoop);
@@ -202,7 +223,7 @@ requestAnimationFrame(renderLoop);
 //                                          programGain -> monitorGain -> oparlè/kas (monitor, reglabl)
 // Mòd la (mixer-only / mixer-cameras / cameras-only) kontwole camModeGain ak mixerModeGain.
 let audioCtx = null, masterGain = null, masterAnalyser = null, recAudioDest = null;
-let camBus = null, camModeGain = null, mixerModeGain = null, monitorGain = null;
+let camBus = null, camModeGain = null, mixerModeGain = null, monitorGain = null, recGain = null;
 let mixerInputGain = null, mixerAnalyser = null, mixerDelayNode = null;
 let mixerStream = null, mixerSource = null, mixerConnected = false;
 const AUDIO_MODES = {
@@ -220,8 +241,11 @@ function ensureAudio() {
   recAudioDest = audioCtx.createMediaStreamDestination();
   monitorGain = audioCtx.createGain();
   monitorGain.gain.value = $('monitorToggle').checked ? 1 : 0;
+  recGain = audioCtx.createGain(); // fader Recording la
+  recGain.gain.value = Number($('recVol')?.value) || 1;
   masterGain.connect(masterAnalyser);
-  masterGain.connect(recAudioDest);          // <- son program nan pou anrejistreman / LIVE
+  masterGain.connect(recGain);
+  recGain.connect(recAudioDest);             // <- son program nan pou anrejistreman / LIVE
   masterGain.connect(monitorGain);
   monitorGain.connect(audioCtx.destination); // <- monitor sèlman (kas/oparlè)
   camBus = audioCtx.createGain();
@@ -378,14 +402,16 @@ $('testToneBtn').onclick = () => {
 // --- Mixer son kamera yo ---
 function mixerRow(key, label) {
   const wrap = document.createElement('div');
-  wrap.innerHTML = `<div class="mixer-row"><span>${label}</span>
-    <input type="range" min="0" max="1.5" step="0.01" value="1" data-vol="${key}">
-    <button data-mute="${key}">MUTE</button><button data-solo="${key}">SOLO</button></div>
-    <div class="meter"><i id="meter-${key}"></i></div>`;
+  wrap.className = 'fader';
+  wrap.innerHTML = `<b>${label}</b>
+    <div class="vmeter"><i id="meter-${key}"></i></div>
+    <input type="range" class="vfader" orient="vertical" min="0" max="1.5" step="0.01" value="1" data-vol="${key}">
+    <button class="m-btn" data-mute="${key}" title="Mute">M</button>
+    <button class="s-btn" data-solo="${key}" title="Solo">S</button>`;
   $('mixerRows').appendChild(wrap);
   mixer.set(key, { gain: null, analyser: null, source: null, mute: false, solo: false, vol: 1 });
 }
-for (let i = 1; i <= 10; i++) mixerRow('cam' + i, 'CAM ' + i);
+for (let i = 1; i <= 10; i++) mixerRow('cam' + i, i + ' Camera ' + i);
 
 function applyMixer() {
   const anySolo = [...mixer.values()].some(m => m.solo);
@@ -428,9 +454,11 @@ function meterLoop() {
   requestAnimationFrame(meterLoop);
   for (const [key, m] of mixer) {
     const el = $('meter-' + key);
-    if (el) el.style.width = Math.round(levelOf(m.analyser) * 100) + '%';
+    if (el) el.style.height = Math.round(levelOf(m.analyser) * 100) + '%';
   }
-  $('masterMeter').style.width = Math.round(levelOf(masterAnalyser) * 100) + '%';
+  $('masterMeter').style.height = Math.round(levelOf(masterAnalyser) * 100) + '%';
+  const recMeter = $('recMeter');
+  if (recMeter) recMeter.style.height = Math.round(levelOf(masterAnalyser) * (recGain ? recGain.gain.value : 1) * 100) + '%';
   $('mixerMeter').style.width = Math.round(levelOf(mixerAnalyser) * 100) + '%';
 }
 document.addEventListener('pointerdown', ensureAudio, { once: true });
@@ -676,7 +704,7 @@ function loadSettings() {
     $('mixerDelayLabel').textContent = $('mixerDelay').value;
   } catch {}
 }
-document.querySelectorAll('aside input, aside textarea, aside select, #mixerPanel input, #mixerPanel select').forEach(el => el.addEventListener('change', saveSettings));
+document.querySelectorAll('#settingsArea input, #settingsArea textarea, #settingsArea select').forEach(el => el.addEventListener('change', saveSettings));
 loadSettings();
 
 let liveOn = false;
@@ -750,6 +778,71 @@ $('winMinBtn').onclick = () => win.classList.toggle('minimized');
 $('winMaxBtn').onclick = () => { win.classList.toggle('maximized'); win.classList.remove('minimized'); };
 $('winCloseBtn').onclick = () => { win.style.display = 'none'; $('showProgramBtn').hidden = false; };
 $('showProgramBtn').onclick = () => { win.style.display = ''; $('showProgramBtn').hidden = true; };
+
+// ---------- Layout tankou foto a: dock/flote, menu, klòk, ba estati ----------
+const programDock = $('programDock');
+function dockProgram() {
+  win.classList.add('docked'); win.classList.remove('floating', 'maximized');
+  win.style.left = win.style.top = win.style.right = win.style.bottom = win.style.width = '';
+  programDock.appendChild(win);
+  win.style.display = ''; $('showProgramBtn').hidden = true;
+}
+function floatProgram() {
+  win.classList.remove('docked'); win.classList.add('floating');
+  document.body.appendChild(win);
+  win.style.display = ''; $('showProgramBtn').hidden = true;
+  toast('Fenèt PROGRAM nan flote: rale tèt li pou deplase l, kwen anba adwat pou redimansyone.');
+}
+$('winFloatBtn').onclick = () => win.classList.contains('docked') ? floatProgram() : dockProgram();
+dockProgram();
+
+$('quickPlayBtn').onclick = () => takeToProgram();
+$('ftbBtn').onclick = (e) => {
+  ftbOn = !ftbOn;
+  e.currentTarget.classList.toggle('on', ftbOn);
+  toast(ftbOn ? '⬛ FTB: program nan ap pase an nwa.' : '▶ FTB koupe: program nan retounen.');
+};
+
+const showStartedAt = Date.now();
+setInterval(() => {
+  const now = new Date();
+  $('wallClock').textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const s = Math.floor((Date.now() - showStartedAt) / 1000);
+  $('showClock').textContent = [s / 3600, s / 60 % 60, s % 60].map(v => String(Math.floor(v)).padStart(2, '0')).join(':');
+  $('statusRecTime').textContent = 'REC ' + $('recTime').textContent;
+}, 500);
+
+document.querySelector('.menubar').addEventListener('click', (e) => {
+  const item = e.target.closest('button[data-menu]')?.dataset.menu;
+  if (!item) return;
+  if (item === 'settings' || item === 'basic') $('settingsArea').scrollIntoView({ behavior: 'smooth' });
+  else if (item === 'save' || item === 'saveas' || item === 'preset') { saveSettings(); toast('💾 Preset / paramèt yo sove sou òdinatè sa a.'); }
+  else if (item === 'new') { $('roomCode').value = ''; $('roomCode').focus(); $('adminPanel').scrollIntoView({ behavior: 'smooth' }); }
+  else if (item === 'open' || item === 'last') { loadSettings(); toast('📂 Dènye paramèt yo chaje.'); }
+  else if (item === 'pause') toast('⏸ Pause Inputs: itilize DEACTIVATE sou chak kamera pou kanpe yon antre.');
+});
+
+let masterMuted = false, recMuted = false;
+$('masterMuteBtn').onclick = (e) => {
+  ensureAudio(); masterMuted = !masterMuted;
+  e.currentTarget.classList.toggle('active', masterMuted);
+  if (masterGain) masterGain.gain.value = masterMuted ? 0 : Number($('masterVol').value);
+};
+$('recVol').oninput = (e) => { ensureAudio(); if (recGain && !recMuted) recGain.gain.value = Number(e.target.value); };
+$('recMuteBtn').onclick = (e) => {
+  ensureAudio(); recMuted = !recMuted;
+  e.currentTarget.classList.toggle('active', recMuted);
+  if (recGain) recGain.gain.value = recMuted ? 0 : Number($('recVol').value);
+  toast(recMuted ? '🔇 Son anrejistreman an koupe (fader Recording).' : '🔊 Son anrejistreman an aktive.');
+};
+
+$('statusAddInput').onclick = () => $('localPanel').scrollIntoView({ behavior: 'smooth' });
+$('statusRecord').onclick = () => (recorder && recorder.state !== 'inactive') ? stopRecording() : startRecording();
+$('statusStream').onclick = () => $('startLiveBtn').click();
+$('statusExternal').onclick = () => { floatProgram(); win.classList.add('maximized'); };
+$('statusMulti').onclick = () => toast('MultiCorder (anrejistre chak kamera apa): faz apre — kounye a program final la anrejistre ak Record.');
+$('statusPlaylist').onclick = () => toast('Playlist: faz apre — kounye a chwazi kamera yo ak Quick Play / Cut.');
+$('statusOverlay').onclick = () => { const prev = currentTransition; takeToProgram('stinger'); currentTransition = prev; };
 
 refreshCamUi();
 updateCamLink();

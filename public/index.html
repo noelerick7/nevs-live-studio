@@ -7,20 +7,95 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="topbar">
+<!-- ===== Ba menu anlè (tankou foto a) ===== -->
+<header class="menubar">
+  <nav class="menu-left">
+    <button data-menu="preset">Preset</button>
+    <button data-menu="new">New</button>
+    <button data-menu="open">Open</button>
+    <button data-menu="save">Save</button>
+    <button data-menu="saveas">Save As</button>
+    <button data-menu="last">Last</button>
+  </nav>
   <h1>🎬 NEVS LIVE STUDIO</h1>
   <span class="badge" id="connBadge">Dekonekte</span>
-  <span class="badge" id="liveBadge">LIVE</span>
+  <span class="badge" id="liveBadge">STREAM</span>
   <span class="badge" id="recBadge">● REC <span id="recTime">00:00</span></span>
   <span class="badge audio-source-badge" id="audioSourceBadge">🎚 SON: Mixer+Kamera</span>
   <div class="spacer"></div>
   <span class="small">Chanm: <b id="roomLabel">—</b></span>
   <button id="showProgramBtn" hidden>Montre PROGRAM</button>
+  <nav class="menu-right">
+    <button data-menu="pause">Pause Inputs</button>
+    <button data-menu="basic">Basic</button>
+    <button data-menu="settings">Settings ⚙</button>
+  </nav>
 </header>
 
-<div class="layout">
+<!-- ===== Sèn prensipal: Preview | Transition | Program ===== -->
+<section class="stage">
+  <div class="stage-preview panel-flat">
+    <div class="stage-head preview-head"><span>🟧 PREVIEW — Multiview</span><span class="small" id="previewLabel">Okenn kamera chwazi</span></div>
+    <video id="previewVideo" autoplay muted playsinline></video>
+    <div class="preview-actions">
+      <button id="cutBtn" class="primary grow">CUT → PROGRAM</button>
+      <button id="takeBtn" class="live grow">TAKE (transition)</button>
+    </div>
+  </div>
+
+  <div class="stage-trans panel-flat">
+    <div class="stage-head trans-head"><span>Fullscreen</span></div>
+    <button id="quickPlayBtn" class="quickplay">Quick Play</button>
+    <div class="trans-grid" id="transGrid"></div>
+    <button id="ftbBtn" class="ftb">FTB</button>
+    <label>Vitès: <span id="transDurLabel">800</span> ms</label>
+    <input type="range" id="transDur" min="100" max="3000" step="50" value="800">
+    <label class="chk"><input type="checkbox" id="autoTake"> Transition otomatik</label>
+    <div class="clock-box">
+      <div id="showClock">00:00:00</div>
+      <div id="wallClock">--:--</div>
+    </div>
+  </div>
+
+  <div class="stage-program panel-flat">
+    <div class="stage-head program-head"><span>🟩 PROGRAM</span><span class="stream-rec"><i class="s-stream">STREAM</i><i class="s-rec">REC</i></span><span class="small" id="programDockLabel">—</span></div>
+    <div id="programDock"></div>
+    <p class="small">Fenèt PROGRAM nan ka <b>deplase / redimansyone / minimize / maksimize</b> — bouton ⧉ nan tèt fenèt la pou fè l flote.</p>
+  </div>
+</section>
+
+<!-- ===== Anba: strip kamera + audio mixer ===== -->
+<section class="lower">
+  <div class="inputs-wrap panel-flat">
+    <div class="stage-head inputs-head"><span>INPUTS — CAM 1…10</span><span class="small">QuickPlay · Cut · Audio sou chak kamera</span></div>
+    <div class="grid-cams" id="camGrid"></div>
+  </div>
+
+  <div class="audiomixer panel-flat">
+    <div class="stage-head mixer-head"><span>🎚 Audio Mixer</span></div>
+    <div class="faders">
+      <div class="fader master-fader">
+        <b>Master</b>
+        <div class="vmeter"><i id="masterMeter"></i></div>
+        <input type="range" id="masterVol" class="vfader" min="0" max="1.5" step="0.01" value="1" orient="vertical">
+        <button id="masterMuteBtn" class="m-btn">M</button>
+      </div>
+      <div class="fader rec-fader">
+        <b>Recording</b>
+        <div class="vmeter"><i id="recMeter"></i></div>
+        <input type="range" id="recVol" class="vfader" min="0" max="1.5" step="0.01" value="1" orient="vertical">
+        <button id="recMuteBtn" class="m-btn">M</button>
+      </div>
+      <div id="mixerRows" class="faders-cams"></div>
+    </div>
+    <p class="small">M = mute · S = solo. Sous son program nan (mixer / kamera) chwazi nan panèl SON MIXER DIRECT la anba a.</p>
+  </div>
+</section>
+
+<!-- ===== Panèl paramèt / admin ===== -->
+<div class="layout" id="settingsArea">
   <main>
-    <section class="panel">
+    <section class="panel" id="adminPanel">
       <h2>Administratè — koneksyon chanm</h2>
       <div class="row">
         <input id="roomCode" class="grow" placeholder="Kòd chanm (egz. NEVS2026)" maxlength="12" autocomplete="off">
@@ -65,12 +140,7 @@
       <p class="small audio-source-indicator" id="audioSourceIndicator">🎚 Sous son anrejistreman an: Mixer+Kamera</p>
     </section>
 
-    <section class="panel">
-      <h2>10 kamera</h2>
-      <div class="grid-cams" id="camGrid"></div>
-    </section>
-
-    <section class="panel">
+    <section class="panel" id="localPanel">
       <h2>Sous lokal (USB / HDMI capture / webcam)</h2>
       <div class="row">
         <select id="localDevice" class="grow"><option value="">— chwazi aparèy videyo —</option></select>
@@ -79,37 +149,11 @@
         <button id="addLocalBtn" class="primary">Mete nan plas la</button>
       </div>
       <p class="small">Kamera USB ak bwat capture HDMI parèt kòm aparèy videyo nan lis la apre w fin bay pèmisyon kamera.</p>
-      <p class="small">🎚 Son mixer / USB audio interface: itilize panèl <b>SON MIXER DIRECT</b> anlè a — se li ki voye son an dirèk nan anrejistreman an.</p>
+      <p class="small">🎚 Son mixer / USB audio interface: itilize panèl <b>SON MIXER DIRECT</b> la — se li ki voye son an dirèk nan anrejistreman an.</p>
     </section>
   </main>
 
   <aside>
-    <section class="panel">
-      <h2>Preview</h2>
-      <video id="previewVideo" autoplay muted playsinline></video>
-      <p class="small" id="previewLabel">Okenn kamera chwazi</p>
-      <div class="row">
-        <button id="cutBtn" class="primary grow">CUT → PROGRAM</button>
-        <button id="takeBtn" class="live grow">TAKE (transition)</button>
-      </div>
-    </section>
-
-    <section class="panel">
-      <h2>Transition</h2>
-      <div class="trans-grid" id="transGrid"></div>
-      <label>Vitès / dire: <span id="transDurLabel">800</span> ms</label>
-      <input type="range" id="transDur" min="100" max="3000" step="50" value="800">
-      <label><input type="checkbox" id="autoTake" style="width:auto"> Transition otomatik lè m chwazi kamera</label>
-    </section>
-
-    <section class="panel">
-      <h2>Audio mixer</h2>
-      <div id="mixerRows"></div>
-      <div class="mixer-row"><b>MASTER</b><input type="range" id="masterVol" min="0" max="1.5" step="0.01" value="1"><span></span><span></span></div>
-      <div class="meter"><i id="masterMeter"></i></div>
-      <p class="small">Volim son chak kamera. Solo = sèlman kamera sa a. Sous son program nan (mixer / kamera) chwazi nan panèl SON MIXER DIRECT la.</p>
-    </section>
-
     <section class="panel">
       <h2>Anrejistreman</h2>
       <label>🎧 Sous son an (chwa pa w, anvan w anrejistre)</label>
@@ -165,11 +209,12 @@
   </aside>
 </div>
 
-<!-- Fenèt PROGRAM mobil -->
-<div id="programWindow">
+<!-- Fenèt PROGRAM mobil (docke nan sèn nan, ka flote) -->
+<div id="programWindow" class="docked">
   <div class="win-head" id="programHead">
     <b>🔴 PROGRAM</b><span class="small" id="programLabel">—</span>
     <div class="spacer" style="flex:1"></div>
+    <button id="winFloatBtn" title="Flote / docke fenèt la">⧉</button>
     <button id="winMinBtn" title="Minimize">—</button>
     <button id="winMaxBtn" title="Maksimize">⛶</button>
     <button id="winCloseBtn" title="Fèmen">✕</button>
@@ -177,6 +222,20 @@
   <canvas id="programCanvas" width="1920" height="1080"></canvas>
   <div id="resizeHandle"></div>
 </div>
+
+<!-- ===== Ba estati anba ===== -->
+<footer class="statusbar">
+  <button id="statusAddInput">＋ Add Input</button>
+  <button id="statusRecord" class="rec">● Record</button>
+  <span class="status-item" id="statusRecTime">00:00:00</span>
+  <button id="statusExternal">External</button>
+  <button id="statusStream" class="live">Stream</button>
+  <button id="statusMulti">MultiCorder</button>
+  <button id="statusPlaylist">Playlist</button>
+  <div class="spacer"></div>
+  <span class="status-item" id="statusStats">1080p30 · Preview — · Program —</span>
+  <button id="statusOverlay">Overlay</button>
+</footer>
 
 <script src="studio.js"></script>
 </body>
