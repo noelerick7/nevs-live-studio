@@ -61,5 +61,5 @@ Tape bouton **⚙** anlè adwat nan app la:
 
 - Kotlin natif, yon sèl modil, WebView ki chaje paj kamera ofisyèl la.
 - Workflow GitHub Actions: `.github/workflows/build-camera-android.yml`
-  (nan rasin repo a) — `assembleDebug`, release **camera-v1.0.0**,
+  (nan rasin repo a) — `assembleDebug`, release **camera-v1.0.1**,
   asset `NevLiveCamera.apk`.
