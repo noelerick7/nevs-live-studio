@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ht">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEVS LIVE STUDIO</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <h1>🎬 NEVS LIVE STUDIO</h1>
+  <span class="badge" id="connBadge">Dekonekte</span>
+  <span class="badge" id="liveBadge">LIVE</span>
+  <span class="badge" id="recBadge">● REC <span id="recTime">00:00</span></span>
+  <div class="spacer"></div>
+  <span class="small">Chanm: <b id="roomLabel">—</b></span>
+  <button id="showProgramBtn" hidden>Montre PROGRAM</button>
+</header>
+
+<div class="layout">
+  <main>
+    <section class="panel">
+      <h2>Administratè — koneksyon chanm</h2>
+      <div class="row">
+        <input id="roomCode" class="grow" placeholder="Kòd chanm (egz. NEVS2026)" maxlength="12" autocomplete="off">
+        <button id="genRoomBtn">Jenere kòd</button>
+        <button id="connectBtn" class="primary">Konekte estidyo a</button>
+      </div>
+      <p class="small">Telefòn yo louvri <b id="camLink">camera.html</b> epi antre menm kòd la — chak telefòn vin CAM 1…10.
+      <button id="copyCamLinkBtn">Kopye lyen kamera</button></p>
+      <p class="small warn">⚠️ Kòd chanm nan se kle a: pa pataje l ak moun ou pa konnen. Kamera telefòn bezwen HTTPS (oswa localhost).</p>
+    </section>
+
+    <section class="panel">
+      <h2>10 kamera</h2>
+      <div class="grid-cams" id="camGrid"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Sous lokal (USB / HDMI capture / webcam)</h2>
+      <div class="row">
+        <select id="localDevice" class="grow"><option value="">— chwazi aparèy videyo —</option></select>
+        <select id="localSlot" style="width:110px"></select>
+        <button id="refreshDevicesBtn">Lis aparèy</button>
+        <button id="addLocalBtn" class="primary">Mete nan plas la</button>
+      </div>
+      <p class="small">Kamera USB ak bwat capture HDMI parèt kòm aparèy videyo nan lis la apre w fin bay pèmisyon kamera.</p>
+      <div class="row">
+        <select id="micDevice" class="grow"><option value="">— mikwofòn / mixer USB —</option></select>
+        <button id="addMicBtn">Ajoute son an nan mixer (MIC)</button>
+      </div>
+    </section>
+  </main>
+
+  <aside>
+    <section class="panel">
+      <h2>Preview</h2>
+      <video id="previewVideo" autoplay muted playsinline></video>
+      <p class="small" id="previewLabel">Okenn kamera chwazi</p>
+      <div class="row">
+        <button id="cutBtn" class="primary grow">CUT → PROGRAM</button>
+        <button id="takeBtn" class="live grow">TAKE (transition)</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Transition</h2>
+      <div class="trans-grid" id="transGrid"></div>
+      <label>Vitès / dire: <span id="transDurLabel">800</span> ms</label>
+      <input type="range" id="transDur" min="100" max="3000" step="50" value="800">
+      <label><input type="checkbox" id="autoTake" style="width:auto"> Transition otomatik lè m chwazi kamera</label>
+    </section>
+
+    <section class="panel">
+      <h2>Audio mixer</h2>
+      <div id="mixerRows"></div>
+      <div class="mixer-row"><b>MASTER</b><input type="range" id="masterVol" min="0" max="1.5" step="0.01" value="1"><span></span><span></span></div>
+      <div class="meter"><i id="masterMeter"></i></div>
+      <p class="small">Son kamera yo pase nan mixer a. Solo = sèlman sous sa a tande.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Anrejistreman</h2>
+      <label>Mòd</label>
+      <select id="recMode">
+        <option value="live-record">LIVE + RECORD (anrejistre otomatikman ak LIVE)</option>
+        <option value="record-only">RECORD ONLY (san LIVE)</option>
+      </select>
+      <label>Rezolisyon program</label>
+      <select id="resSelect">
+        <option value="1280x720">720p</option>
+        <option value="1920x1080" selected>1080p</option>
+        <option value="2560x1440">1440p</option>
+        <option value="3840x2160">4K (2160p)</option>
+      </select>
+      <label>Bitrate videyo (Mbps)</label>
+      <input type="number" id="recBitrate" value="8" min="1" max="50">
+      <div class="row" style="margin-top:10px">
+        <button id="recStartBtn" class="rec">● START RECORDING</button>
+        <button id="recPauseBtn" disabled>PAUSE</button>
+        <button id="recStopBtn" disabled>STOP</button>
+      </div>
+      <p class="small" id="recInfo">Fichye a telechaje nan òdinatè a lè w STOP (WebM/MP4 selon navigateur a).</p>
+    </section>
+
+    <section class="panel">
+      <h2>Difizyon — Facebook / YouTube / RTMP</h2>
+      <p class="small warn">Faz 1: paramèt yo pare, men difizyon RTMP poko aktive (navigateur pa ka voye RTMP). Faz 2 ap ajoute relay ffmpeg la. Pa gen fo LIVE.</p>
+      <label>Tit LIVE</label><input id="liveTitle" placeholder="Tit emisyon an">
+      <label>Deskripsyon</label><textarea id="liveDesc" rows="2"></textarea>
+      <label><input type="checkbox" id="destFb" style="width:auto"> Facebook LIVE</label>
+      <input id="fbKey" type="password" placeholder="Facebook stream key (rete sou òdinatè sa a)">
+      <label><input type="checkbox" id="destYt" style="width:auto"> YouTube LIVE</label>
+      <input id="ytKey" type="password" placeholder="YouTube stream key (rete sou òdinatè sa a)">
+      <label><input type="checkbox" id="destCustom" style="width:auto"> RTMP custom (multistream)</label>
+      <input id="rtmpUrl" placeholder="rtmp://…">
+      <input id="rtmpKey" type="password" placeholder="Stream key custom" style="margin-top:6px">
+      <label>Bitrate difizyon (kbps)</label>
+      <input type="number" id="streamBitrate" value="6000" min="500" max="20000">
+      <div class="row" style="margin-top:10px">
+        <button id="startLiveBtn" class="live grow">START LIVE</button>
+        <button id="stopLiveBtn" disabled>STOP LIVE</button>
+      </div>
+      <p class="small" id="liveInfo"></p>
+    </section>
+  </aside>
+</div>
+
+<!-- Fenèt PROGRAM mobil -->
+<div id="programWindow">
+  <div class="win-head" id="programHead">
+    <b>🔴 PROGRAM</b><span class="small" id="programLabel">—</span>
+    <div class="spacer" style="flex:1"></div>
+    <button id="winMinBtn" title="Minimize">—</button>
+    <button id="winMaxBtn" title="Maksimize">⛶</button>
+    <button id="winCloseBtn" title="Fèmen">✕</button>
+  </div>
+  <canvas id="programCanvas" width="1920" height="1080"></canvas>
+  <div id="resizeHandle"></div>
+</div>
+
+<script src="studio.js"></script>
+</body>
+</html>
