@@ -36,12 +36,12 @@ jobs:
       - name: Rename APK
         run: cp app/build/outputs/apk/debug/app-debug.apk NevLiveCamera.apk
 
-      - name: Publish release camera-v1.0.0
+      - name: Publish release camera-v1.0.1
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create camera-v1.0.0 NevLiveCamera.apk \
+          gh release create camera-v1.0.1 NevLiveCamera.apk \
             --repo "$GITHUB_REPOSITORY" \
-            --title "NEVS LIVE CAMERA Android v1.0.0" \
+            --title "NEVS LIVE CAMERA Android v1.0.1" \
             --notes "App telefòn NEVS LIVE CAMERA: telefòn nan vin yon kamera CAM 1-10 nan NEVS LIVE STUDIO. Louvri app la, mete menm kòd chanm ak estidyo a, chwazi plas CAM la, aksepte kamera/mikwo, epi konekte." \
-            || gh release upload camera-v1.0.0 NevLiveCamera.apk --clobber --repo "$GITHUB_REPOSITORY"
+            || gh release upload camera-v1.0.1 NevLiveCamera.apk --clobber --repo "$GITHUB_REPOSITORY"
