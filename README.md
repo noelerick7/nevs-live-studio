@@ -144,3 +144,53 @@ npm test
 
 ## Entèfas òdinatè a (tankou foto a)
 Ba menu anlè (Preset/New/Open/Save/Save As/Last, Pause Inputs/Basic/Settings), **Preview/Multiview agoch** (oranj), kolòn **transition nan mitan** (Quick Play, Cut, Fade, Wipe, Fly, Zoom, FTB, vitès, klòk), **Program adwat** (vèt, STREAM/REC) — fenèt program nan docke nan sèn nan epi bouton ⧉ fè l flote pou deplase/redimansyone/minimize/maksimize. Anba: strip **CAM 1…10** ak nimewo/koulè/Quick Play/Cut/Audio, epi **audio mixer** adwat ak fader Master/Recording/CAM yo, mèt nivo, bouton M/S. Ba estati anba: Add Input, Record, External, Stream, MultiCorder, Playlist, Overlay. Tout fonksyon yo rete: 10 kamera telefòn/USB/HDMI, transition yo, son mixer dirèk (chwa kamera/mixer/tou de), anrejistreman, paramèt RTMP.
+
+## 📱🔌 Kamera telefòn pa kab USB (2yèm opsyon) + webcam
+
+Anplis opsyon Wi-Fi/lyen kamera a, telefòn nan ka branche **dirèk nan
+òdinatè a ak kab USB a** (kab la dwe kab **done**, pa kab chaj sèlman —
+telefòn nan ap chaje an menm tan). Panèl **📱🔌 Kamera telefòn pa kab USB +
+webcam** nan estidyo a gen 3 opsyon:
+
+### 1) Telefòn Android = webcam USB (Android 14+, rekòmande, san entènèt)
+
+1. Branche telefòn nan nan òdinatè a ak kab USB done a, debloke telefòn nan.
+2. Telefòn nan voye yon **notifikasyon USB**: rale ba notifikasyon an,
+   tape sou li, chwazi **« Webcam »** (« Itilize kòm webcam » / “Use as
+   webcam”). Se la ou chwazi kamera telefòn nan.
+3. Nan estidyo a, peze **🔄 Rafrechi lis aparèy yo**: telefòn nan parèt
+   nan lis la (non telefòn nan oswa « Android Webcam »). App la detekte
+   nouvo aparèy branche yo otomatikman tou.
+4. Chwazi l, **👁 Teste preview a** (rezolisyon/fps parèt), chwazi plas
+   **CAM 1…10** la, **Mete nan plas la**. Telefòn nan vin yon webcam nan
+   estidyo a.
+
+Limit onèt: anba Android 14 oswa si manifakti a koupe fonksyon an, opsyon
+« Webcam » la pa parèt — itilize opsyon 2 a. Mòd webcam USB a souvan voye
+imaj sèlman (san son telefòn); pou son konsè, SON MIXER DIRECT la rete
+solusyon an.
+
+### 2) Kab USB + USB tethering (tout telefòn)
+
+1. Branche telefòn nan ak kab USB done a, debloke l.
+2. Sou telefòn nan: **Paramèt → Koneksyon → Pwen aksè mobil ak tethering →
+   aktive « USB tethering »**. Òdinatè a resevwa entènèt telefòn nan pa kab.
+3. Konekte estidyo a ak yon kòd chanm, epi sou telefòn nan louvri lyen
+   kamera a (`camera.html`, bouton **Kopye lyen an** nan panèl la), antre
+   menm kòd la, chwazi plas CAM la, **Kòmanse kamera a**.
+4. Telefòn nan monte nan estidyo a ak imaj + son, epi l ap chaje pa kab la.
+
+Paj kamera a bezwen **HTTPS** (oswa localhost); ak tethering la telefòn nan
+itilize pwòp entènèt li pou l rive sou estidyo a. San entènèt ditou, se
+opsyon 1 an ki mache.
+
+### 3) Webcam regilye / kamera USB / capture HDMI
+
+Branche webcam la oswa bwat capture HDMI a (kamera pwofesyonèl → HDMI →
+capture → USB), **🔄 Rafrechi lis aparèy yo**, chwazi aparèy la, teste
+preview a, mete l nan yon plas CAM. Plizyè webcam/capture ka ale nan
+plizyè plas. Si aparèy la okipe nan yon lòt pwogram (Zoom/OBS), fèmen l.
+
+**iPhone:** sou Windows, iPhone pa vin webcam pa kab USB natifman. Sou Mac,
+**Continuity Camera** fè l parèt kòm kamera. Sinon opsyon 2 a (lyen kamera +
+kòd chanm) mache sou iPhone tou.
