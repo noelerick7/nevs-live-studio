@@ -50,3 +50,20 @@ input[type=range]{padding:0}
 .cam-page{max-width:760px;margin:0 auto;padding:14px}
 .cam-page video{width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;object-fit:cover}
 .big-status{font-size:16px;font-weight:800;text-align:center;padding:10px}
+
+/* SON MIXER DIRECT */
+.mixer-direct{border:2px solid var(--amber);background:linear-gradient(180deg,#1d1a12,var(--panel))}
+.mixer-direct h2{color:var(--amber);font-size:16px}
+.meter-big{height:16px}
+.status-pill{display:inline-block;padding:3px 10px;border-radius:99px;border:1px solid var(--line);color:var(--muted);font-weight:700}
+.status-pill.ok{color:#04150a;background:var(--green);border-color:var(--green)}
+.status-pill.rec{color:#fff;background:var(--red);border-color:var(--red)}
+.audio-source-badge{color:var(--amber);border-color:var(--amber);font-weight:800}
+.audio-source-badge.rec{color:#fff;background:var(--red);border-color:var(--red)}
+.audio-source-indicator{font-weight:800;color:var(--amber)}
+.mode-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+@media(max-width:700px){.mode-grid{grid-template-columns:1fr}}
+.mode-opt{display:block;border:1px solid var(--line);border-radius:8px;padding:9px;background:#0f1216;cursor:pointer;color:var(--text);font-size:13px;margin:0}
+.mode-opt span{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+.mode-opt:has(input:checked){border-color:var(--amber);outline:2px solid var(--amber)}
+.mode-opt input{width:auto}

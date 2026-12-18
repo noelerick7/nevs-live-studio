@@ -12,6 +12,7 @@
   <span class="badge" id="connBadge">Dekonekte</span>
   <span class="badge" id="liveBadge">LIVE</span>
   <span class="badge" id="recBadge">● REC <span id="recTime">00:00</span></span>
+  <span class="badge audio-source-badge" id="audioSourceBadge">🎚 SON: Mixer+Kamera</span>
   <div class="spacer"></div>
   <span class="small">Chanm: <b id="roomLabel">—</b></span>
   <button id="showProgramBtn" hidden>Montre PROGRAM</button>
@@ -31,6 +32,39 @@
       <p class="small warn">⚠️ Kòd chanm nan se kle a: pa pataje l ak moun ou pa konnen. Kamera telefòn bezwen HTTPS (oswa localhost).</p>
     </section>
 
+    <section class="panel mixer-direct" id="mixerPanel">
+      <h2>🎚 SON MIXER DIRECT — son konsè a dirèk nan videyo a</h2>
+      <p class="small">Konekte <b>mixer a / USB audio interface la</b> nan òdinatè a, chwazi l isit la, epi son k ap soti nan mixer a ap antre <b>dirèk nan anrejistreman videyo a</b> (epi nan program stream LIVE la nan Faz 2). Egzanp konsè: kamera yo filme, son an soti nan mixer a — pa nan mikwo kamera yo.</p>
+      <div class="row">
+        <select id="mixerDevice" class="grow"><option value="">— chwazi mixer / USB audio interface —</option></select>
+        <button id="refreshMixerBtn">Lis aparèy</button>
+        <button id="connectMixerBtn" class="primary">Konekte mixer a</button>
+        <button id="disconnectMixerBtn" disabled>Dekonekte</button>
+      </div>
+      <p class="small"><span class="status-pill" id="mixerStatus">Mixer pa konekte</span>
+      <span id="mixerDeviceInfo"></span></p>
+      <div class="meter meter-big"><i id="mixerMeter"></i></div>
+      <p class="small">Nivo son mixer a — vize vèt/jòn, evite wouj (distòsyon).</p>
+      <label>Gain mixer: <span id="mixerGainLabel">100</span>%</label>
+      <input type="range" id="mixerGain" min="0" max="2" step="0.01" value="1">
+      <label>Reta son mixer pou senkronize ak videyo a (sync): <span id="mixerDelayLabel">0</span> ms</label>
+      <input type="range" id="mixerDelay" min="0" max="1000" step="10" value="0">
+      <p class="small">Si son an rive anvan imaj la (bouch / tanbou pa senkwo), ogmante reta a ti pa ti pa. Teste ak yon kout men (clap) devan kamera a.</p>
+      <label>Chwazi sous son an — se chwa pa w (sa k ap anrejistre / pase LIVE la)</label>
+      <div class="mode-grid" id="audioModeGrid">
+        <label class="mode-opt"><input type="radio" name="audioMode" value="cameras-only"> 🎥 <b>Son Kamera</b><span>Sèlman son kamera yo</span></label>
+        <label class="mode-opt"><input type="radio" name="audioMode" value="mixer-only"> 🎚 <b>Son Mixer Dirèk</b><span>Konsè: son mixer a sèlman, dirèk nan videyo a</span></label>
+        <label class="mode-opt"><input type="radio" name="audioMode" value="mixer-cameras" checked> 🎚+🎥 <b>Mixer+Kamera</b><span>Son mixer a ak son kamera yo ansanm (defo)</span></label>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button id="activateMixerDirectBtn" class="live grow">🎚 AKTIVE SON MIXER DIRECT (mixer sèlman)</button>
+        <button id="testToneBtn">Teste son (ton 440 Hz)</button>
+      </div>
+      <label><input type="checkbox" id="monitorToggle" checked style="width:auto"> Monitor — tande son program nan nan òdinatè a</label>
+      <p class="small warn">⚠️ Feedback: si w tande monitor a nan <b>oparlè</b> epi mikwo yo louvri, son an ka vire (sifle). Itilize <b>kas (headphones)</b>, oswa dekoche Monitor — anrejistreman an ap kontinye resevwa son mixer a kanmenm.</p>
+      <p class="small audio-source-indicator" id="audioSourceIndicator">🎚 Sous son anrejistreman an: Mixer+Kamera</p>
+    </section>
+
     <section class="panel">
       <h2>10 kamera</h2>
       <div class="grid-cams" id="camGrid"></div>
@@ -45,10 +79,7 @@
         <button id="addLocalBtn" class="primary">Mete nan plas la</button>
       </div>
       <p class="small">Kamera USB ak bwat capture HDMI parèt kòm aparèy videyo nan lis la apre w fin bay pèmisyon kamera.</p>
-      <div class="row">
-        <select id="micDevice" class="grow"><option value="">— mikwofòn / mixer USB —</option></select>
-        <button id="addMicBtn">Ajoute son an nan mixer (MIC)</button>
-      </div>
+      <p class="small">🎚 Son mixer / USB audio interface: itilize panèl <b>SON MIXER DIRECT</b> anlè a — se li ki voye son an dirèk nan anrejistreman an.</p>
     </section>
   </main>
 
@@ -76,11 +107,17 @@
       <div id="mixerRows"></div>
       <div class="mixer-row"><b>MASTER</b><input type="range" id="masterVol" min="0" max="1.5" step="0.01" value="1"><span></span><span></span></div>
       <div class="meter"><i id="masterMeter"></i></div>
-      <p class="small">Son kamera yo pase nan mixer a. Solo = sèlman sous sa a tande.</p>
+      <p class="small">Volim son chak kamera. Solo = sèlman kamera sa a. Sous son program nan (mixer / kamera) chwazi nan panèl SON MIXER DIRECT la.</p>
     </section>
 
     <section class="panel">
       <h2>Anrejistreman</h2>
+      <label>🎧 Sous son an (chwa pa w, anvan w anrejistre)</label>
+      <select id="audioModeSelect">
+        <option value="cameras-only">🎥 Son Kamera</option>
+        <option value="mixer-only">🎚 Son Mixer Dirèk</option>
+        <option value="mixer-cameras" selected>🎚+🎥 Mixer+Kamera</option>
+      </select>
       <label>Mòd</label>
       <select id="recMode">
         <option value="live-record">LIVE + RECORD (anrejistre otomatikman ak LIVE)</option>
@@ -100,6 +137,7 @@
         <button id="recPauseBtn" disabled>PAUSE</button>
         <button id="recStopBtn" disabled>STOP</button>
       </div>
+      <p class="small audio-source-indicator">🎚 Sous son anrejistreman an: Mixer+Kamera</p>
       <p class="small" id="recInfo">Fichye a telechaje nan òdinatè a lè w STOP (WebM/MP4 selon navigateur a).</p>
     </section>
 
@@ -121,6 +159,7 @@
         <button id="startLiveBtn" class="live grow">START LIVE</button>
         <button id="stopLiveBtn" disabled>STOP LIVE</button>
       </div>
+      <p class="small audio-source-indicator">🎚 Sous son anrejistreman an: Mixer+Kamera</p>
       <p class="small" id="liveInfo"></p>
     </section>
   </aside>

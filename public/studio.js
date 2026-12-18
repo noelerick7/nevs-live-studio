@@ -8,6 +8,7 @@ const slots = new Map(); // 1..10 -> {stream, pc, online, name, local, active}
 let ws = null, roomCode = '';
 let previewSlot = 0, programSlot = 0;
 let transition = null; // {from,to,type,start,dur}
+let recorder = null; // deklare bonè pou endikatè sous son an
 let currentTransition = 'fade';
 
 function toast(text, ms = 4200) {
@@ -193,20 +194,188 @@ function renderLoop(now) {
 }
 requestAnimationFrame(renderLoop);
 
-// ---------- Audio mixer (WebAudio) ----------
+// ---------- Audio: SON MIXER DIRECT + mixer kamera (WebAudio) ----------
+// Graf son program nan:
+//   CAM 1-10 -> camBus -> camModeGain --\
+//                                          -> programGain (MASTER) -> recAudioDest (anrejistreman / program stream LIVE)
+//   MIXER USB -> mixerGain -> mixerAnalyser -> mixerDelay -> mixerModeGain --/
+//                                          programGain -> monitorGain -> oparlè/kas (monitor, reglabl)
+// Mòd la (mixer-only / mixer-cameras / cameras-only) kontwole camModeGain ak mixerModeGain.
 let audioCtx = null, masterGain = null, masterAnalyser = null, recAudioDest = null;
-const mixer = new Map(); // key 'cam1'..'cam10'|'mic' -> {gain, analyser, source, mute, solo, levelEl}
+let camBus = null, camModeGain = null, mixerModeGain = null, monitorGain = null;
+let mixerInputGain = null, mixerAnalyser = null, mixerDelayNode = null;
+let mixerStream = null, mixerSource = null, mixerConnected = false;
+const AUDIO_MODES = {
+  'cameras-only': '🎥 Son Kamera',
+  'mixer-only': '🎚 Son Mixer Dirèk',
+  'mixer-cameras': '🎚+🎥 Mixer+Kamera',
+};
+const mixer = new Map(); // key 'cam1'..'cam10' -> {gain, analyser, source, mute, solo, vol}
 function ensureAudio() {
   if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume(); return; }
-  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  masterGain = audioCtx.createGain();
+  try { audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000 }); }
+  catch { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+  masterGain = audioCtx.createGain(); // MASTER program
   masterAnalyser = audioCtx.createAnalyser(); masterAnalyser.fftSize = 512;
   recAudioDest = audioCtx.createMediaStreamDestination();
+  monitorGain = audioCtx.createGain();
+  monitorGain.gain.value = $('monitorToggle').checked ? 1 : 0;
   masterGain.connect(masterAnalyser);
-  masterAnalyser.connect(audioCtx.destination);
-  masterGain.connect(recAudioDest);
+  masterGain.connect(recAudioDest);          // <- son program nan pou anrejistreman / LIVE
+  masterGain.connect(monitorGain);
+  monitorGain.connect(audioCtx.destination); // <- monitor sèlman (kas/oparlè)
+  camBus = audioCtx.createGain();
+  camModeGain = audioCtx.createGain();
+  camBus.connect(camModeGain); camModeGain.connect(masterGain);
+  mixerInputGain = audioCtx.createGain();
+  mixerInputGain.gain.value = Number($('mixerGain').value) || 1;
+  mixerAnalyser = audioCtx.createAnalyser(); mixerAnalyser.fftSize = 512;
+  mixerDelayNode = audioCtx.createDelay(2);
+  mixerDelayNode.delayTime.value = (Number($('mixerDelay').value) || 0) / 1000;
+  mixerModeGain = audioCtx.createGain();
+  mixerInputGain.connect(mixerAnalyser);
+  mixerAnalyser.connect(mixerDelayNode);
+  mixerDelayNode.connect(mixerModeGain);
+  mixerModeGain.connect(masterGain);
+  applyAudioRouting();
   requestAnimationFrame(meterLoop);
 }
+function audioMode() {
+  return document.querySelector('input[name="audioMode"]:checked')?.value || 'mixer-cameras';
+}
+function setAudioMode(mode) {
+  const radio = document.querySelector(`input[name="audioMode"][value="${mode}"]`);
+  if (radio) radio.checked = true;
+  const sel = $('audioModeSelect');
+  if (sel) sel.value = mode;
+  applyAudioRouting();
+}
+function applyAudioRouting() {
+  const mode = audioMode();
+  if (audioCtx && camModeGain && mixerModeGain) {
+    const t = audioCtx.currentTime;
+    camModeGain.gain.setTargetAtTime(mode === 'mixer-only' ? 0 : 1, t, 0.03);
+    mixerModeGain.gain.setTargetAtTime(mode === 'cameras-only' ? 0 : 1, t, 0.03);
+  }
+  updateAudioSourceIndicator();
+}
+function updateAudioSourceIndicator() {
+  const mode = audioMode();
+  const recording = !!(recorder && recorder.state !== 'inactive');
+  let text = `🎚 Sous son anrejistreman an: ${AUDIO_MODES[mode]}`;
+  if (mode !== 'cameras-only' && !mixerConnected) {
+    text += ' — ⚠️ MIXER PA KONEKTE: konekte mixer a nan panèl SON MIXER DIRECT la, sinon pati mixer a ap silans.';
+  }
+  if (recording) text = '🔴 AP ANREJISTRE — ' + text;
+  document.querySelectorAll('.audio-source-indicator').forEach(el => el.textContent = text);
+  const badge = $('audioSourceBadge');
+  badge.textContent = (recording ? '🔴 REC · ' : '') + 'SON: ' + AUDIO_MODES[mode].replace(/^[^A-Za-zÀ-ÿ]+/, '');
+  badge.classList.toggle('rec', recording);
+  const status = $('mixerStatus');
+  status.classList.toggle('ok', mixerConnected && !recording);
+  status.classList.toggle('rec', mixerConnected && recording);
+}
+document.querySelectorAll('input[name="audioMode"]').forEach(r =>
+  r.addEventListener('change', () => { ensureAudio(); setAudioMode(r.value); saveSettings(); }));
+$('audioModeSelect').addEventListener('change', (e) => {
+  ensureAudio(); setAudioMode(e.target.value); saveSettings();
+  toast(`🎧 Sous son an: ${AUDIO_MODES[e.target.value]}`);
+});
+
+// --- Koneksyon mixer / USB audio interface ---
+async function connectMixer() {
+  ensureAudio();
+  try {
+    const deviceId = $('mixerDevice').value;
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        deviceId: deviceId ? { exact: deviceId } : undefined,
+        echoCancellation: false, noiseSuppression: false, autoGainControl: false,
+        sampleRate: { ideal: 48000 }, channelCount: { ideal: 2 },
+      },
+    });
+    disconnectMixer(true);
+    mixerStream = stream;
+    mixerSource = audioCtx.createMediaStreamSource(stream);
+    mixerSource.connect(mixerInputGain);
+    mixerConnected = true;
+    const track = stream.getAudioTracks()[0];
+    const settings = track?.getSettings?.() || {};
+    $('mixerStatus').textContent = '✅ Mixer konekte — son an ap antre nan program nan';
+    $('mixerDeviceInfo').textContent =
+      `${track?.label || 'Mixer / USB audio'}${settings.sampleRate ? ' · ' + settings.sampleRate + ' Hz' : ''}${settings.channelCount ? ' · ' + settings.channelCount + ' kanal' : ''}`;
+    $('disconnectMixerBtn').disabled = false;
+    track?.addEventListener('ended', () => {
+      mixerConnected = false;
+      $('mixerStatus').textContent = '⚠️ Mixer dekonekte (aparèy la disparèt)';
+      $('disconnectMixerBtn').disabled = true;
+      updateAudioSourceIndicator();
+    });
+    refreshDevices(); // non aparèy yo parèt apre pèmisyon an
+    updateAudioSourceIndicator();
+    toast('🎚 Mixer konekte: son mixer a ap antre dirèk nan anrejistreman an.');
+  } catch (e) {
+    toast('⚠️ Pa ka louvri mixer a: ' + e.message + ' — verifye kab USB a ak pèmisyon mikwo a.', 6000);
+  }
+}
+function disconnectMixer(silent = false) {
+  if (mixerSource) { try { mixerSource.disconnect(); } catch {} mixerSource = null; }
+  if (mixerStream) { mixerStream.getTracks().forEach(t => t.stop()); mixerStream = null; }
+  const was = mixerConnected;
+  mixerConnected = false;
+  $('disconnectMixerBtn').disabled = true;
+  if (!silent) {
+    $('mixerStatus').textContent = 'Mixer pa konekte';
+    $('mixerDeviceInfo').textContent = '';
+    if (was) toast('Mixer dekonekte.');
+  }
+  updateAudioSourceIndicator();
+}
+$('connectMixerBtn').onclick = connectMixer;
+$('disconnectMixerBtn').onclick = () => disconnectMixer();
+$('refreshMixerBtn').onclick = async () => {
+  try { const t = await navigator.mediaDevices.getUserMedia({ audio: true }); t.getTracks().forEach(x => x.stop()); } catch {}
+  refreshDevices();
+};
+$('activateMixerDirectBtn').onclick = async () => {
+  setAudioMode('mixer-only');
+  saveSettings();
+  if (!mixerConnected) await connectMixer();
+  toast('🎚 Son Mixer Dirèk aktive: se son mixer a sèlman k ap anrejistre.');
+};
+$('mixerGain').oninput = (e) => {
+  $('mixerGainLabel').textContent = Math.round(Number(e.target.value) * 100);
+  ensureAudio();
+  if (mixerInputGain) mixerInputGain.gain.setTargetAtTime(Number(e.target.value), audioCtx.currentTime, 0.03);
+};
+$('mixerDelay').oninput = (e) => {
+  $('mixerDelayLabel').textContent = e.target.value;
+  ensureAudio();
+  if (mixerDelayNode) mixerDelayNode.delayTime.setTargetAtTime(Number(e.target.value) / 1000, audioCtx.currentTime, 0.03);
+};
+$('monitorToggle').onchange = (e) => {
+  ensureAudio();
+  if (monitorGain) monitorGain.gain.setTargetAtTime(e.target.checked ? 1 : 0, audioCtx.currentTime, 0.03);
+  toast(e.target.checked
+    ? '🔊 Monitor aktive — itilize kas pou evite feedback.'
+    : '🔇 Monitor koupe — anrejistreman an ap resevwa son mixer a kanmenm.');
+  saveSettings();
+};
+$('testToneBtn').onclick = () => {
+  ensureAudio();
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.frequency.value = 440;
+  g.gain.setValueAtTime(0, audioCtx.currentTime);
+  g.gain.linearRampToValueAtTime(0.15, audioCtx.currentTime + 0.05);
+  g.gain.setValueAtTime(0.15, audioCtx.currentTime + 0.75);
+  g.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.9);
+  osc.connect(g); g.connect(masterGain); // pase nan menm chèn program nan ak anrejistreman an
+  osc.start(); osc.stop(audioCtx.currentTime + 0.95);
+  toast('🔊 Ton tès 440 Hz — si w tande l epi mèt MASTER a bouje, chèn son program nan mache.');
+};
+
+// --- Mixer son kamera yo ---
 function mixerRow(key, label) {
   const wrap = document.createElement('div');
   wrap.innerHTML = `<div class="mixer-row"><span>${label}</span>
@@ -217,7 +386,6 @@ function mixerRow(key, label) {
   mixer.set(key, { gain: null, analyser: null, source: null, mute: false, solo: false, vol: 1 });
 }
 for (let i = 1; i <= 10; i++) mixerRow('cam' + i, 'CAM ' + i);
-mixerRow('mic', 'MIC/MIXER');
 
 function applyMixer() {
   const anySolo = [...mixer.values()].some(m => m.solo);
@@ -238,14 +406,14 @@ $('mixerRows').addEventListener('click', (e) => {
 $('masterVol').oninput = (e) => { ensureAudio(); if (masterGain) masterGain.gain.value = Number(e.target.value); };
 
 function attachAudio(key, stream) {
-  if (!stream || !stream.getAudioTracks().length) return;
+  if (!stream || !stream.getAudioTracks().length || !mixer.has(key)) return;
   ensureAudio();
   const m = mixer.get(key);
   if (m.source) { try { m.source.disconnect(); } catch {} }
   m.source = audioCtx.createMediaStreamSource(stream);
   m.gain = audioCtx.createGain(); m.gain.gain.value = m.vol;
   m.analyser = audioCtx.createAnalyser(); m.analyser.fftSize = 512;
-  m.source.connect(m.gain); m.gain.connect(m.analyser); m.analyser.connect(masterGain);
+  m.source.connect(m.gain); m.gain.connect(m.analyser); m.analyser.connect(camBus);
   applyMixer();
 }
 function levelOf(analyser) {
@@ -263,8 +431,22 @@ function meterLoop() {
     if (el) el.style.width = Math.round(levelOf(m.analyser) * 100) + '%';
   }
   $('masterMeter').style.width = Math.round(levelOf(masterAnalyser) * 100) + '%';
+  $('mixerMeter').style.width = Math.round(levelOf(mixerAnalyser) * 100) + '%';
 }
 document.addEventListener('pointerdown', ensureAudio, { once: true });
+
+// Program stream la (videyo canvas + son program nan) — anrejistreman an itilize l,
+// epi relay RTMP Faz 2 a ap itilize menm stream la (son mixer a ladan l deja).
+function buildProgramStream(fps = 30) {
+  ensureAudio();
+  applyAudioRouting();
+  const stream = canvas.captureStream(fps);
+  const audioTracks = recAudioDest ? recAudioDest.stream.getAudioTracks() : [];
+  audioTracks.forEach(t => stream.addTrack(t));
+  return stream;
+}
+window.NEVS_PROGRAM_STREAM = buildProgramStream;
+window.NEVS_AUDIO_MODE = audioMode;
 
 // ---------- Koneksyon chanm / WebRTC ----------
 function wsSend(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
@@ -361,10 +543,13 @@ async function refreshDevices() {
       devices.filter(d => d.kind === kind).forEach((d, i) => {
         sel.insertAdjacentHTML('beforeend', `<option value="${d.deviceId}">${d.label || label + ' ' + (i + 1)}</option>`);
       });
+      if (cur && ![...sel.options].some(o => o.value === cur)) {
+        sel.insertAdjacentHTML('beforeend', `<option value="${cur}">Aparèy sove a (branche l, peze Lis aparèy)</option>`);
+      }
       sel.value = cur;
     };
     fill($('localDevice'), 'videoinput', 'aparèy videyo');
-    fill($('micDevice'), 'audioinput', 'mikwofòn / mixer USB');
+    fill($('mixerDevice'), 'audioinput', 'mixer / USB audio interface');
   } catch (e) { toast('Pa ka liste aparèy: ' + e.message); }
 }
 $('refreshDevicesBtn').onclick = async () => {
@@ -373,6 +558,7 @@ $('refreshDevicesBtn').onclick = async () => {
   refreshDevices();
 };
 refreshDevices();
+if (navigator.mediaDevices?.addEventListener) navigator.mediaDevices.addEventListener('devicechange', refreshDevices);
 
 $('addLocalBtn').onclick = async () => {
   const slot = Number($('localSlot').value);
@@ -391,19 +577,9 @@ $('addLocalBtn').onclick = async () => {
     toast(`Sous lokal mete nan CAM ${slot}.`);
   } catch (e) { toast('⚠️ Pa ka louvri aparèy la: ' + e.message); }
 };
-$('addMicBtn').onclick = async () => {
-  ensureAudio();
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: { deviceId: $('micDevice').value ? { exact: $('micDevice').value } : undefined, echoCancellation: false, noiseSuppression: false },
-    });
-    attachAudio('mic', stream);
-    toast('Mikwo/mixer ajoute nan mixer a (MIC/MIXER).');
-  } catch (e) { toast('⚠️ Pa ka louvri mikwo a: ' + e.message); }
-};
 
 // ---------- Anrejistreman ----------
-let recorder = null, recChunks = [], recStartedAt = 0, recTimer = null, recPausedTotal = 0, recPauseAt = 0;
+let recChunks = [], recStartedAt = 0, recTimer = null, recPausedTotal = 0, recPauseAt = 0;
 function fmtTime(ms) {
   const s = Math.floor(ms / 1000);
   return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
@@ -416,8 +592,20 @@ $('resSelect').onchange = (e) => {
 function startRecording() {
   if (recorder && recorder.state !== 'inactive') return;
   ensureAudio();
-  const stream = canvas.captureStream(30);
-  if (recAudioDest) recAudioDest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
+  const mode = audioMode();
+  if (mode !== 'cameras-only' && !mixerConnected) {
+    const ok = window.confirm(
+      '⚠️ SON MIXER DIRECT: mixer a PA konekte.\n\n' +
+      (mode === 'mixer-only'
+        ? 'Mòd la se Son Mixer Dirèk: anrejistreman an ap SANS SON si w kontinye.'
+        : 'Pati mixer a ap silans nan anrejistreman an.') +
+      '\n\nKonekte mixer a nan panèl SON MIXER DIRECT la anvan, oswa peze OK pou anrejistre kanmenm.');
+    if (!ok) { $('mixerPanel').scrollIntoView({ behavior: 'smooth' }); return; }
+  }
+  const stream = buildProgramStream(30);
+  if (!stream.getAudioTracks().length) {
+    toast('⚠️ Pa gen tras son nan program nan — anrejistreman an ap san son.', 6000);
+  }
   const mime = ['video/mp4;codecs=avc1,mp4a', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
     .find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
   recorder = new MediaRecorder(stream, {
@@ -440,6 +628,7 @@ function startRecording() {
     $('recBadge').className = 'badge';
     $('recStartBtn').disabled = false; $('recPauseBtn').disabled = true; $('recStopBtn').disabled = true;
     clearInterval(recTimer); $('recTime').textContent = '00:00';
+    updateAudioSourceIndicator();
   };
   recorder.start(1000);
   recStartedAt = Date.now(); recPausedTotal = 0;
@@ -451,7 +640,8 @@ function startRecording() {
     const paused = recorder.state === 'paused' ? Date.now() - recPauseAt : 0;
     $('recTime').textContent = fmtTime(Date.now() - recStartedAt - recPausedTotal - paused);
   }, 500);
-  toast('● Anrejistreman kòmanse');
+  updateAudioSourceIndicator();
+  toast(`● Anrejistreman kòmanse — son: ${AUDIO_MODES[audioMode()]}`);
 }
 function stopRecording() { if (recorder && recorder.state !== 'inactive') recorder.stop(); }
 $('recStartBtn').onclick = startRecording;
@@ -466,10 +656,11 @@ $('recPauseBtn').onclick = () => {
 const SETTINGS_KEY = 'nevs_live_studio_settings_v1';
 function saveSettings() {
   const data = {};
-  for (const id of ['liveTitle', 'liveDesc', 'fbKey', 'ytKey', 'rtmpUrl', 'rtmpKey', 'streamBitrate', 'recMode', 'resSelect', 'recBitrate']) {
+  for (const id of ['liveTitle', 'liveDesc', 'fbKey', 'ytKey', 'rtmpUrl', 'rtmpKey', 'streamBitrate', 'recMode', 'resSelect', 'recBitrate', 'mixerGain', 'mixerDelay', 'mixerDevice']) {
     data[id] = $(id).value;
   }
-  for (const id of ['destFb', 'destYt', 'destCustom']) data[id] = $(id).checked;
+  for (const id of ['destFb', 'destYt', 'destCustom', 'monitorToggle']) data[id] = $(id).checked;
+  data.audioMode = audioMode();
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(data));
 }
 function loadSettings() {
@@ -480,9 +671,12 @@ function loadSettings() {
       if (el.type === 'checkbox') el.checked = !!v; else el.value = v;
     }
     $('resSelect').dispatchEvent(new Event('change'));
+    if (data.audioMode && AUDIO_MODES[data.audioMode]) setAudioMode(data.audioMode);
+    $('mixerGainLabel').textContent = Math.round(Number($('mixerGain').value) * 100);
+    $('mixerDelayLabel').textContent = $('mixerDelay').value;
   } catch {}
 }
-document.querySelectorAll('aside input, aside textarea, aside select').forEach(el => el.addEventListener('change', saveSettings));
+document.querySelectorAll('aside input, aside textarea, aside select, #mixerPanel input, #mixerPanel select').forEach(el => el.addEventListener('change', saveSettings));
 loadSettings();
 
 let liveOn = false;
@@ -499,7 +693,7 @@ $('startLiveBtn').onclick = async () => {
     const r = await fetch('/api/rtmp/start', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       // Kle yo PA voye nan Faz 1 — sèlman non destinasyon yo
-      body: JSON.stringify({ destinations: dests, title: $('liveTitle').value, bitrateKbps: Number($('streamBitrate').value) }),
+      body: JSON.stringify({ destinations: dests, title: $('liveTitle').value, bitrateKbps: Number($('streamBitrate').value), audioSource: audioMode(), mixerConnected }),
     });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {
@@ -559,3 +753,4 @@ $('showProgramBtn').onclick = () => { win.style.display = ''; $('showProgramBtn'
 
 refreshCamUi();
 updateCamLink();
+updateAudioSourceIndicator();
