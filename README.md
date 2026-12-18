@@ -140,3 +140,7 @@ npm test
 2. **Faz 3 — App natif** : NEVS LIVE CAMERA Android/iPhone, estidyo Windows,
    ISO recording chak kamera, TURN pou rezo difisil, kont administratè ak
    modpas.
+
+
+## Entèfas òdinatè a (tankou foto a)
+Ba menu anlè (Preset/New/Open/Save/Save As/Last, Pause Inputs/Basic/Settings), **Preview/Multiview agoch** (oranj), kolòn **transition nan mitan** (Quick Play, Cut, Fade, Wipe, Fly, Zoom, FTB, vitès, klòk), **Program adwat** (vèt, STREAM/REC) — fenèt program nan docke nan sèn nan epi bouton ⧉ fè l flote pou deplase/redimansyone/minimize/maksimize. Anba: strip **CAM 1…10** ak nimewo/koulè/Quick Play/Cut/Audio, epi **audio mixer** adwat ak fader Master/Recording/CAM yo, mèt nivo, bouton M/S. Ba estati anba: Add Input, Record, External, Stream, MultiCorder, Playlist, Overlay. Tout fonksyon yo rete: 10 kamera telefòn/USB/HDMI, transition yo, son mixer dirèk (chwa kamera/mixer/tou de), anrejistreman, paramèt RTMP.
